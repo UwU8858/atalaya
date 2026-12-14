@@ -1,0 +1,4 @@
+body { font-family: system-ui, sans-serif; margin: 2rem; color: #1b1b1f; background: #fafafa; }
+ul { list-style: none; padding: 0; }
+li { padding: 0.5rem 0; border-bottom: 1px solid #ddd; }
+.state { font-weight: 600; margin-left: 0.5rem; }
