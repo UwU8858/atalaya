@@ -26,7 +26,7 @@
     "scan": "node scripts/scan-personal.mjs",
     "scan:secrets": "node scripts/scan-secrets.mjs",
     "verify": "npm run typecheck && npm run lint && npm test && npm run scan && npm run scan:secrets",
-    "start": "node src/cli.ts"
+    "start": "node bin/atalaya.js"
   },
   "dependencies": {
     "@fastify/cookie": "11.1.5",
