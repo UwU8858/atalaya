@@ -1,0 +1,92 @@
+// How Atalaya talks to the local `claude`, only to READ:
+//  - `claude agents --json --all`: the official state of the terminals.
+//  - `claude --version`.
+// Always execFile-style (argument list, no shell), with a deadline, a capped output, a fixed working
+// folder WITHOUT a `.claude/` inside (`agents` reads the `.claude/settings.json` of its folder) and an
+// allow-listed environment plus DISABLE_AUTOUPDATER=1. No child receives CLAUDE_*, CLAUDECODE or ANTHROPIC_*.
+import { existsSync, readdirSync, realpathSync } from 'node:fs';
+import path from 'node:path';
+import { allowedEnvironment, resolveExecutable, runProcess, type ProcessResult } from '../util/process.ts';
+
+/** Deadline of an `agents` query and its maximum output (2 MB). */
+export const AGENTS_TIMEOUT_MS = 5_000;
+export const AGENTS_MAX_BYTES = 2 * 1024 * 1024;
+const VERSION_TIMEOUT_MS = 10_000;
+
+/**
+ * Finds the `claude` executable: the PATH first, then next to the node that runs this program, then the
+ * versions installed by nvm under `home`. Returns null when it is nowhere.
+ */
+export function resolveClaude(home: string, pathText: string = process.env.PATH ?? ''): string | null {
+  const candidates: (string | null)[] = [resolveExecutable('claude', pathText)];
+  try {
+    candidates.push(path.join(path.dirname(realpathSync(process.execPath)), 'claude'));
+  } catch {
+    // no realpath: carry on with the rest
+  }
+  try {
+    const nvm = path.join(home, '.nvm', 'versions', 'node');
+    const versions = readdirSync(nvm)
+      .filter((v) => /^v\d+\.\d+\.\d+$/.test(v))
+      .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+    for (const v of versions.reverse()) candidates.push(path.join(nvm, v, 'bin', 'claude'));
+  } catch {
+    // no nvm
+  }
+  for (const candidate of candidates) {
+    if (candidate !== null && existsSync(candidate)) {
+      const resolved = resolveExecutable(candidate);
+      if (resolved !== null) return resolved;
+    }
+  }
+  return null;
+}
+
+/** Environment of the `claude` children: the allow list plus DISABLE_AUTOUPDATER=1. */
+export function claudeEnvironment(env: NodeJS.ProcessEnv = process.env): Record<string, string> {
+  return { ...allowedEnvironment(env), DISABLE_AUTOUPDATER: '1' };
+}
+
+export interface ClaudeOptions {
+  /** Home folder, used only to look for nvm installs. */
+  readonly home: string;
+  /** Fixed working folder where `agents` runs. It must not contain a `.claude/` folder. */
+  readonly cwd: string;
+  /** An already resolved executable (for tests or a user override); null forces "not found". */
+  readonly executable?: string | null;
+}
+
+export class Claude {
+  readonly #options: ClaudeOptions;
+  #executable: string | null;
+
+  constructor(options: ClaudeOptions) {
+    this.#options = options;
+    this.#executable = options.executable !== undefined ? options.executable : resolveClaude(options.home);
+  }
+
+  get executable(): string | null {
+    return this.#executable;
+  }
+
+  async #run(args: readonly string[], timeoutMs: number, maxBytes: number): Promise<ProcessResult | null> {
+    if (this.#executable === null && this.#options.executable === undefined) this.#executable = resolveClaude(this.#options.home);
+    if (this.#executable === null) return null;
+    const result = await runProcess(this.#executable, args, { timeoutMs, cwd: this.#options.cwd, env: claudeEnvironment(), maxBytes });
+    // ENOENT (it moved with an update): look for it again next time.
+    if (result.error !== null && /ENOENT/.test(result.error)) this.#executable = null;
+    return result;
+  }
+
+  /** `claude agents --json --all`: one call also brings the finished background sessions (same cost). */
+  agents(): Promise<ProcessResult | null> {
+    return this.#run(['agents', '--json', '--all'], AGENTS_TIMEOUT_MS, AGENTS_MAX_BYTES);
+  }
+
+  async version(): Promise<string | null> {
+    const result = await this.#run(['--version'], VERSION_TIMEOUT_MS, 4096);
+    if (result?.code !== 0) return null;
+    const m = /(\d+\.\d+\.\d+)/.exec(result.stdout);
+    return m?.[1] ?? null;
+  }
+}
