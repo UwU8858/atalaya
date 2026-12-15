@@ -8,7 +8,9 @@ ones that are waiting for you, and open a new one.
 
 **Status: work in progress (v0.0.x).** The secure local server, the demo mode, the live terminal list,
 the live flow tree (subagents and workflows), answering permissions, questions and plans, and opening
-terminals exist. The final interface is still being built (the page you get today is a provisional one).
+terminals exist, with the final interface: the lanes of your day, a card per terminal (answer what it asks right on
+the card), the flow of the chosen terminal as a timeline, and a form to open a new one. English and Spanish (chosen from
+your browser, with a selector), light and dark, keyboard and screen-reader friendly, desktop and phone.
 A complete README comes with the first release.
 
 ## Try the demo
@@ -18,7 +20,8 @@ npm ci --ignore-scripts
 npm start -- --demo        # invented data, never touches Claude Code
 ```
 
-The command prints a link. Open it in your browser: it carries a one-time start key after the `#`.
+The command prints a link. Open it in your browser: it carries a one-time start key after the `#`. In the demo the
+buttons show what they would do, but nothing is ever sent or opened.
 
 ## Watch your own terminals
 
@@ -111,7 +114,8 @@ npm run verify    # types, lint, tests, personal-data scan and secret scan
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). The page uses the Schibsted Grotesk font, served by Atalaya
+itself, under the SIL Open Font License 1.1 ([web/fonts/OFL.txt](web/fonts/OFL.txt)).
 
 ## Measured (E2 and E3)
 
