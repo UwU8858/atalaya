@@ -3,30 +3,108 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
     <title>Atalaya</title>
+    <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
-    <main>
-      <h1>Atalaya</h1>
-      <p id="status">Connecting...</p>
-      <p id="waiting" hidden></p>
-      <p id="notice" role="status" hidden></p>
-      <div id="waits" hidden></div>
-      <ul id="terminals"></ul>
-      <section id="open" hidden>
-        <h2>Open a terminal</h2>
-        <form id="open-form">
-          <label>Folder <select id="open-folder" name="folderId"></select></label>
-          <label>Sub-folder (optional) <input name="subfolder" type="text" maxlength="300" /></label>
-          <label>Name <input name="name" type="text" maxlength="40" required pattern="[a-z0-9][a-z0-9\-]*" /></label>
-          <label>Task <input name="task" type="text" maxlength="2000" required /></label>
-          <button type="submit">Open</button>
-        </form>
+    <a class="skip" href="#terminals-title" data-t="skip"></a>
+    <div class="wrap">
+      <header class="top">
+        <div class="title">
+          <img class="mark" src="/mark.svg" alt="" width="32" height="32" />
+          <div>
+            <h1 data-t="title"></h1>
+            <p id="summary" class="summary" aria-live="polite"></p>
+          </div>
+        </div>
+        <div class="tools">
+          <span class="where" data-t="where"></span>
+          <label class="lang">
+            <span class="sr" data-t="language"></span>
+            <select id="lang">
+              <option value="en">English</option>
+              <option value="es">Español</option>
+            </select>
+          </label>
+          <button id="theme" class="btn icon-btn" type="button" aria-pressed="false"><span class="theme-glyph" aria-hidden="true"></span><span class="sr" data-t="dark"></span></button>
+          <button id="open-btn" class="btn prim" type="button" aria-haspopup="dialog" data-t="openTerminal"></button>
+        </div>
+      </header>
+
+      <div id="banner" class="banner" role="status" hidden>
+        <span class="banner-dot" aria-hidden="true"></span>
+        <div><p id="banner-title" class="banner-title"></p><p id="banner-text" class="banner-text"></p></div>
+      </div>
+
+      <section class="day" aria-labelledby="day-title">
+        <div class="day-head">
+          <h2 id="day-title" class="day-title" data-t="today"></h2>
+          <ul class="legend" aria-hidden="true">
+            <li><i class="sw st-working"></i><span data-t="lgWorking"></span></li>
+            <li><i class="sw st-needs_permission"></i><span data-t="lgPermission"></span></li>
+            <li><i class="sw st-asking"></i><span data-t="lgAsking"></span></li>
+            <li><i class="sw st-ready"></i><span data-t="lgReady"></span></li>
+            <li><i class="sw st-failed"></i><span data-t="lgFailed"></span></li>
+          </ul>
+        </div>
+        <ul id="lanes" class="lanes"></ul>
+        <div class="axis" aria-hidden="true"><span></span><div id="hours" class="hours"></div></div>
+        <p id="lanes-empty" class="lanes-empty" hidden></p>
       </section>
-      <h2 id="flow-title" hidden>Flow</h2>
-      <ul id="flow" class="tree"></ul>
-    </main>
+
+      <div class="body">
+        <section class="list-col" aria-labelledby="terminals-title">
+          <h2 id="terminals-title" class="sr" tabindex="-1" data-t="terminals"></h2>
+          <ul id="terminals" class="cards"></ul>
+          <div id="list-empty" class="empty" hidden>
+            <p id="list-empty-title" class="empty-title"></p>
+            <p id="list-empty-text" class="empty-text"></p>
+            <code id="list-empty-code" class="cmd" hidden></code>
+          </div>
+        </section>
+
+        <section id="detail" class="detail" aria-labelledby="detail-title" tabindex="-1">
+          <div id="detail-body"></div>
+        </section>
+      </div>
+
+      <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+    </div>
+
+    <dialog id="open-dialog" class="dialog" aria-labelledby="open-title">
+      <form id="open-form" method="dialog" novalidate>
+        <h2 id="open-title" data-t="openTitle"></h2>
+        <p id="open-intro" class="dialog-intro"></p>
+        <div id="open-fields">
+          <label class="field">
+            <span data-t="folder"></span>
+            <select id="open-folder" name="folderId" required></select>
+          </label>
+          <label class="field">
+            <span><span data-t="subfolder"></span> <small data-t="optional"></small></span>
+            <input name="subfolder" type="text" maxlength="300" autocomplete="off" spellcheck="false" data-tp="subfolderHint" />
+          </label>
+          <label class="field">
+            <span data-t="name"></span>
+            <input id="open-name" name="name" type="text" maxlength="40" required pattern="[a-z0-9][a-z0-9\-]*" autocomplete="off" spellcheck="false" aria-describedby="name-hint" />
+            <small id="name-hint" class="hint" data-t="nameHint"></small>
+          </label>
+          <label class="field">
+            <span data-t="task"></span>
+            <textarea name="task" rows="4" maxlength="2000" required data-tp="taskHint"></textarea>
+          </label>
+        </div>
+        <p id="open-error" class="form-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button id="open-cancel" class="btn" type="button" data-t="cancel"></button>
+          <button id="open-submit" class="btn prim" type="submit" data-t="open"></button>
+        </div>
+      </form>
+    </dialog>
+
     <script src="/app.js" type="module"></script>
   </body>
 </html>

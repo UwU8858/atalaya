@@ -334,7 +334,10 @@ describe('response headers and cookie', () => {
     const { readFileSync, readdirSync } = await import('node:fs');
     const path = await import('node:path');
     const dir = path.resolve(import.meta.dirname, '..', 'web');
-    for (const name of readdirSync(dir)) {
+    // What the browser runs or renders: pages, scripts and styles, in every sub-folder (fonts are binary).
+    const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((name) => /\.(?:html|js|css)$/.test(name));
+    assert.ok(files.includes('index.html') && files.includes('app.js') && files.includes('style.css'));
+    for (const name of files) {
       const text = readFileSync(path.join(dir, name), 'utf8');
       assert.doesNotMatch(text, /https?:\/\//, name);
       assert.doesNotMatch(text, /\sinnerHTML|eval\(|document\.write/, name);
