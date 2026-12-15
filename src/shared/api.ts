@@ -1,6 +1,7 @@
 // Shapes that travel between the server and the browser (JSON and server-sent events).
 import type { FlowNode } from './flow.ts';
 import type { TerminalState } from './state.ts';
+import type { WaitView } from './waits.ts';
 
 /** One terminal as the dashboard shows it. */
 export interface TerminalView {
@@ -24,8 +25,18 @@ export interface Snapshot {
   readonly terminals: readonly TerminalView[];
   /** The flow tree of each terminal that has one, by terminal id. */
   readonly flows: Readonly<Record<string, readonly FlowNode[]>>;
+  /** Open waits: what terminals are asking and can be answered from here. */
+  readonly waits: readonly WaitView[];
+  /** What this run lets the page do. In demo mode and with --view-only nothing writes. */
+  readonly can: Capabilities;
   /** How the watcher is doing: the page may say so when it is not `ok`. */
   readonly health: SourceHealth;
+}
+
+/** What the page may do: answer a wait, open a terminal. */
+export interface Capabilities {
+  readonly answer: boolean;
+  readonly open: boolean;
 }
 
 export const SOURCE_HEALTH = ['ok', 'starting', 'no_claude', 'failing', 'demo'] as const;
@@ -45,7 +56,7 @@ export interface TerminalEvent {
   readonly removed?: true;
 }
 
-export const EVENT_TYPES = ['hello', 'snapshot', 'terminal', 'flow', 'health', 'shutdown'] as const;
+export const EVENT_TYPES = ['hello', 'snapshot', 'terminal', 'flow', 'health', 'wait', 'wait_closed', 'shutdown'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
 /** Error body of every rejected request. */
