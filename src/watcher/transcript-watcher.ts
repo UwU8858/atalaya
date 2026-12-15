@@ -18,12 +18,15 @@ export interface TranscriptWatcherOptions {
   readonly onChange: (paths: ReadonlySet<string>) => void;
   /** A folder appeared: scan it (it may hold files inotify did not announce). */
   readonly onNewFolder: (folder: string) => void;
+  /** File name endings that count as a change (default: `.jsonl` only). */
+  readonly extensions?: readonly string[];
 }
 
 const IGNORED = new Set(['memory', 'tool-results']);
 
 export class TranscriptWatcher {
   readonly #options: TranscriptWatcherOptions;
+  readonly #extensions: readonly string[];
   readonly #watchers = new Map<string, FSWatcher>();
   readonly #dirty = new Set<string>();
   #timer: NodeJS.Timeout | null = null;
@@ -33,6 +36,7 @@ export class TranscriptWatcher {
 
   constructor(options: TranscriptWatcherOptions) {
     this.#options = options;
+    this.#extensions = options.extensions ?? ['.jsonl'];
   }
 
   /** How many folders are being watched. */
@@ -64,7 +68,7 @@ export class TranscriptWatcher {
         if (typeof name !== 'string' || name === '') return;
         if (IGNORED.has(name)) return;
         const fullPath = path.join(folder, name);
-        if (name.endsWith('.jsonl')) {
+        if (this.#extensions.some((extension) => name.endsWith(extension))) {
           this.#markDirty(fullPath);
         } else if (type === 'rename' && !name.includes('.')) {
           // Could be a new folder (session, subagents/, workflows/...): let the caller scan it.
