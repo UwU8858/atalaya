@@ -1,3 +1,5 @@
 # Invented test key (not a secret): the test checks it never shows up in the browser command line.
 test/cli-open-browser.test.ts:generic-api-key:9
 347f892651a8378aec2206bc5ba8436673c36543:test/cli-open-browser.test.ts:generic-api-key:9
+# The personal-data scanner test checks that a fake private-key header is caught.
+test/scan-personal.test.ts:private-key:46
