@@ -199,7 +199,7 @@ export interface DemoOptions {
 
 export function createDemoSource(options: DemoOptions = {}): StateSource {
   const now = options.now ?? Date.now;
-  const intervalMs = options.intervalMs ?? 4_000;
+  const intervalMs = options.intervalMs ?? 6_000;
   const startedAt = now();
   const views = new Map<string, TerminalView>(
     SCRIPTS.map((script, index) => [script.view.id, { ...script.view, sinceMs: startedAt - (index + 1) * 90_000 }]),
