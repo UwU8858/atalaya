@@ -6,9 +6,9 @@ ones that are waiting for you, and open a new one.
 > Atalaya is an independent open source project. It is **not** an official Anthropic product and is
 > not affiliated with or endorsed by Anthropic. "Claude" and "Claude Code" are trademarks of Anthropic.
 
-**Status: work in progress (v0.0.x).** The secure local server and the demo mode exist; watching real
-terminals, the live flow map, answering and the final interface are still being built. A complete
-README comes with the first release.
+**Status: work in progress (v0.0.x).** The secure local server, the demo mode, the live terminal list
+and the live flow tree (subagents and workflows) exist. Answering, opening terminals and the final
+interface are still being built. A complete README comes with the first release.
 
 ## Try the demo
 
@@ -18,6 +18,27 @@ npm start -- --demo        # invented data, never touches Claude Code
 ```
 
 The command prints a link. Open it in your browser: it carries a one-time start key after the `#`.
+
+## Watch your own terminals
+
+```sh
+npm start                              # every Claude Code terminal of this computer
+npm start -- --only-under /some/folder # only the ones started under that folder
+```
+
+Atalaya keeps everything in memory (nothing is written to disk). It looks at:
+
+- `claude agents --json --all`, the official list of terminals, asked rarely (at start, when Claude Code's
+  session registry shows something that matters, when a process ends, and once a minute);
+- `~/.claude/sessions/<pid>.json`, only as an immediate hint between two questions;
+- the transcripts under `~/.claude/projects/` of the **live** terminals only, reading just the new lines, to
+  draw the tree of subagents and workflows.
+
+**What this depends on.** `claude agents --json` is a documented command, but its exact values are not a
+promise. The session registry, the transcript layout (`subagents/`, `workflows/`, `*.meta.json`,
+`journal.jsonl`) and the `<task-notification>` rows are **not documented** and can change in any release. Atalaya
+reads them tolerantly (what it does not understand is ignored, or shown as `unknown`) and its contract tests
+use invented files in the shape written by Claude Code 2.1.347, the version it was tried with.
 
 ## Security in one paragraph
 
