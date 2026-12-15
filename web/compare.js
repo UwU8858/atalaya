@@ -196,18 +196,13 @@ export function createCompare(host) {
       }
       body.append(el('p', { class: 'note', text: t.adoptRemove }), el('ol', { class: 'steps' }, ...remove.map(row)));
     } else {
-      body.append(el('p', { class: 'note', text: t.adoptNone }), el('code', { class: 'cmd', text: offerUrl(arm, result) }));
+      body.append(el('p', { class: 'note', text: t.adoptNone }));
     }
     body.append(el('p', { class: 'note', text: `${t.scan[arm.risk] ?? arm.risk}. ${t.scanNote}` }));
     body.append(el('div', { class: 'dialog-actions' }, host.button(t.close, () => adoptDialog.close(), { class: 'btn prim', k: 'adopt-close' })));
     adoptDialog.replaceChildren(el('div', { class: 'sheet' }, body));
     adoptDialog.setAttribute('aria-labelledby', 'adopt-title');
     adoptDialog.showModal();
-  }
-
-  function offerUrl(arm, result) {
-    const offer = offerById(result.offerId);
-    return offer?.candidates.find((c) => c.name === arm.name)?.url || arm.name;
   }
 
   // -------------------------------------------------------------------------------------------------------------
@@ -273,18 +268,19 @@ export function createCompare(host) {
 
   // -- the columns: Claude alone first, then each candidate; the rows line up across them (CSS subgrid)
 
-  const frameSrc = (art) => `${art.url}?csrf=${encodeURIComponent(host.csrf())}`;
+  // The address carries only the read-only token of this offer (it works on the artifact route and nowhere else).
+  const frameSrc = (art, token) => `${art.url}?csrf=${encodeURIComponent(token ?? '')}`;
   const rate = (a) => (a.attempts.length === 0 ? null : a.successes / a.attempts.length);
   const pct = (value, base) => Math.round(Math.abs((value - base) / base) * 100);
 
   // The page a try produced, shown at a fixed desktop width and scaled to fit its column.
-  function pageShot(att, label) {
+  function pageShot(att, label, token) {
     const box = el('div', { class: 'shot' });
     if (!att?.entry) {
       box.append(el('p', { class: 'nopage', text: L().noPage }));
       return box;
     }
-    const frame = el('iframe', { sandbox: '', title: label, src: frameSrc(att.entry), referrerpolicy: 'no-referrer', tabindex: '-1' });
+    const frame = el('iframe', { sandbox: '', title: label, src: frameSrc(att.entry, token), referrerpolicy: 'no-referrer', tabindex: '-1' });
     box.append(frame);
     const fit = () => {
       const width = box.clientWidth < 420 ? 900 : 1280;
@@ -377,7 +373,7 @@ export function createCompare(host) {
     );
     const made =
       result.taskKind === 'design'
-        ? [pageShot(att, `${name}, ${t.tryOf(attempt, maxTry(result))}`), att?.scripts ? el('p', { class: 'note', text: t.scripts }) : null]
+        ? [pageShot(att, `${name}, ${t.tryOf(attempt, maxTry(result))}`, result.readToken), att?.scripts ? el('p', { class: 'note', text: t.scripts }) : null]
         : [diffBox(att, `${name}, ${t.tryOf(attempt, maxTry(result))}`), testTable(arm, name)];
     const workedDelta = !isBase && base !== undefined && n === bn && n > 0 && arm.successes !== base.successes ? el('span', { class: `d ${arm.successes > base.successes ? 'up' : 'dn'}`, text: t.vsAlone(arm.successes - base.successes) }) : null;
     const time = arm.meanDurationS;

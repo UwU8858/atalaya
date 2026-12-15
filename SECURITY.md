@@ -55,13 +55,28 @@ ran from somebody else's repository**. So:
   for a file of a run, outside that run's results folder. Only files under `artifacts/` with an allow-listed extension (html,
   css, svg, png, jpg, webp, gif) and at most 1 MB are ever served; `results.json`, diffs and trials are not.
 - **The pages are served like everything else**: `GET /api/compare/<id>/file/<path>` needs the session cookie and the CSRF
-  token. A frame cannot set a header, so for this one route the token may travel in the `csrf` query parameter (as for the event
-  stream); nothing is public. It answers with `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN` and its own CSP,
-  `default-src 'none'; style-src 'unsafe-inline' 'self'; img-src 'self' data:; sandbox`. The page puts each one in an
+  token. A frame cannot set a header, so for this one route a **read-only token** may travel in the `csrf` query parameter: it is
+  derived (HMAC) from the session token and the offer id, is handed out in the answer of `/result`, and works only on this route
+  and only for that offer. The session token itself is not accepted in an address there, so a leaked frame address cannot
+  authorize `/run` or read anything else. Nothing is public. It answers with `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN` and its own CSP,
+  `default-src 'none'; style-src 'unsafe-inline' 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox`. The page puts each one in an
   `<iframe sandbox="">`: no scripts, no forms, no top navigation, no access to the Atalaya page, and an opaque origin, so
   it sends no cookie and cannot ask the Atalaya API for anything. Nothing it contains can load from the internet (the CSP).
   A linked stylesheet or picture next to the page is pasted into it by the server (only plain relative links to other
   artifacts of the same run), because a sandboxed frame could not fetch it.
+- **Every read of those files is bounded and only of regular files.** One function opens the path with
+  `O_NOFOLLOW|O_NONBLOCK`, checks on the open descriptor that it is a regular file (a named pipe reports size 0 and used to
+  freeze Atalaya; a link swapped in after the check is refused) and reads at most the limit. A diff over its limit is cut and
+  marked as truncated; a huge file never gets into memory.
+- **Pasting pictures and styles is bounded**: the size and the budget are checked before reading, a path is read once per
+  request, and only the first 200 `<link>` and 200 `<img>` of a page are pasted (a page of 40,000 pictures used to block the
+  server for seconds).
+- **Adopt lines are built only from plain names**: the GitHub owner must match `^[A-Za-z0-9][A-Za-z0-9-]{0,38}$`; repository
+  and plugin names never start with `.` or `-` (so never `.` or `..`). Otherwise no command is shown, only a notice that a safe
+  command could not be built.
+- **Only the expected plugin runs.** Atalaya uses an installed `critical-thinking` only from the marketplace
+  `critical-thinking-claude` (UwU8858/critical-thinking-claude); one from another marketplace is not run and a message on the
+  terminal says so (`--ct-dir` explicit still works). Versions are compared as numbers (0.10.0 is newer than 0.9.0).
 - **Everything shown is text.** Diffs, names, tasks and errors are cleaned (control and invisible characters removed, secrets
   masked, length capped) and set with `textContent`, never as HTML.
 - **A file of a newer `schema_version`** than Atalaya knows (1) is refused and reported, a broken one is skipped.

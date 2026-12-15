@@ -90,7 +90,7 @@ export interface TestCounts {
 export interface ArtifactView {
   readonly name: string;
   readonly type: string;
-  /** Path of the artifact route, without the CSRF token (the page adds it). */
+  /** Path of the artifact route, without a token (the page adds the `readToken` of the result). */
   readonly url: string;
 }
 
@@ -126,6 +126,8 @@ export interface ArmView {
 
 export interface ResultView {
   readonly offerId: string;
+  /** Read-only token for the artifact frames of this offer (added by the route; not the session token). */
+  readonly readToken?: string;
   readonly taskKind: TaskKind;
   readonly name: string;
   readonly task: string;

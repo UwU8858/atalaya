@@ -1099,7 +1099,7 @@ openForm.addEventListener('submit', async (event) => {
 // ---------------------------------------------------------------------------------------------------------------
 // Compare view (web/compare.js)
 
-const compare = createCompare({ el, $, button, lang: () => lang, csrf: () => csrf, get, send, say, span, render, keepingFocus });
+const compare = createCompare({ el, $, button, lang: () => lang, get, send, say, span, render, keepingFocus });
 
 // ---------------------------------------------------------------------------------------------------------------
 // Language and theme

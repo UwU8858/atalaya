@@ -90,11 +90,13 @@ describe('the artifact route needs the same session as everything else', () => {
     assert.equal((await get(s, FILE, headers)).status, 403);
     assert.equal((await get(s, `${FILE}?csrf=wrong`, headers)).status, 403);
   });
-  it('the token in the query works for the artifact route (a frame cannot set headers) and only there', async () => {
+  it('the read-only token in the query works for the artifact route (a frame cannot set headers) and only there', async () => {
     const s = await setup();
     const headers = getHeaders(s);
     delete headers['X-Atalaya-CSRF'];
-    assert.equal((await get(s, `${FILE}?csrf=${s.auth.csrf}`, headers)).status, 200);
+    const { readToken } = JSON.parse((await get(s, `/api/compare/${ID}/result`)).text) as { readToken: string };
+    assert.equal((await get(s, `${FILE}?csrf=${readToken}`, headers)).status, 200);
+    assert.equal((await get(s, `${FILE}?csrf=${s.auth.csrf}`, headers)).status, 403, 'the session token is not accepted there');
     assert.equal((await get(s, `/api/compare?csrf=${s.auth.csrf}`, headers)).status, 403);
     assert.equal((await get(s, `/api/compare/${ID}/result?csrf=${s.auth.csrf}`, headers)).status, 403);
   });
@@ -113,7 +115,7 @@ describe('what the artifact route serves, and how', () => {
     assert.equal(reply.status, 200);
     assert.match(String(reply.headers['content-type']), /^text\/html/);
     assert.equal(reply.headers['content-security-policy'], ARTIFACT_CSP);
-    assert.equal(ARTIFACT_CSP, "default-src 'none'; style-src 'unsafe-inline' 'self'; img-src 'self' data:; sandbox");
+    assert.equal(ARTIFACT_CSP, "default-src 'none'; style-src 'unsafe-inline' 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox");
     assert.equal(reply.headers['x-content-type-options'], 'nosniff');
     assert.equal(reply.headers['x-frame-options'], 'SAMEORIGIN');
     assert.equal(reply.headers['cache-control'], 'no-store');

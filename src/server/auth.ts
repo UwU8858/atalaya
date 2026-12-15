@@ -6,7 +6,7 @@
 //     and a CSRF token. After that the key is dead; to get in again, restart Atalaya.
 //  3. Every other /api route needs the cookie; every route that changes something also needs the
 //     CSRF token in a header.
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 export const SESSION_COOKIE = 'atalaya_session';
 export const CSRF_HEADER = 'x-atalaya-csrf';
@@ -24,6 +24,15 @@ function sha256(text: string): Buffer {
 /** Compares two strings in constant time (by comparing their fixed-length hashes). */
 export function sameSecret(a: string, b: string): boolean {
   return timingSafeEqual(sha256(a), sha256(b));
+}
+
+/**
+ * A read-only token for the artifacts of ONE offer, derived from the session's CSRF token with HMAC. It goes in the
+ * address of a frame (`?csrf=`), where it can leak (history, logs, a referrer); it is worth nothing anywhere else:
+ * not for a change, not for another offer, and it does not reveal the session token.
+ */
+export function artifactReadToken(sessionCsrf: string, offerId: string): string {
+  return createHmac('sha256', sessionCsrf).update(`atalaya-artifact-read:${offerId}`, 'utf8').digest('base64url');
 }
 
 /** Wrong start keys allowed per minute. Only wrong keys count: the right one is never locked out. */

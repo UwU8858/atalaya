@@ -3,7 +3,6 @@
 //  - strings are cleaned (control and invisible characters removed, secrets masked, length capped);
 //  - every path goes through safe-path.ts (relative, plain, no symbolic link, inside its folder);
 //  - a document with a higher `schema_version` than we know is refused, and a broken one is skipped, never guessed at.
-import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import {
   OFFER_ID,
@@ -22,7 +21,7 @@ import {
   type Verdict,
 } from '../shared/compare.ts';
 import { sanitize } from '../util/sanitize.ts';
-import { isPlainRelative, resolveInside } from './safe-path.ts';
+import { isPlainRelative, readBoundedSafe, readWholeSafe, resolveInside } from './safe-path.ts';
 
 export const OFFERS_FILE = 'offers.jsonl';
 const MAX_OFFERS_BYTES = 4 * 1024 * 1024;
@@ -50,12 +49,7 @@ const num = (x: unknown): number | null => (typeof x === 'number' && Number.isFi
 const text = (x: unknown, max: number): string => sanitize(x, max, true) ?? '';
 
 function readBounded(file: string, maxBytes: number): string | null {
-  try {
-    if (statSync(file).size > maxBytes) return null;
-    return readFileSync(file, 'utf8');
-  } catch {
-    return null;
-  }
+  return readWholeSafe(file, maxBytes)?.toString('utf8') ?? null;
 }
 
 /** Parses a JSON document of the plugin: the object, or why not. */
@@ -79,18 +73,28 @@ function readDocument(file: string | null, kind: string): { doc: Record<string, 
 // ---------------------------------------------------------------------------------------------------------------
 // Adopt: the lines to copy. Atalaya never runs them.
 
-const SAFE_NAME = /^[A-Za-z0-9._-]{1,80}$/;
+// GitHub owner: letters, digits and single hyphens, never starting with a hyphen, at most 39. A repository and a plugin
+// name never start with `.` or `-` (so never `.` or `..`).
+const OWNER = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/;
+const SAFE_NAME = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$/;
 const GITHUB = /^https:\/\/github\.com\/([A-Za-z0-9._-]{1,100})\/([A-Za-z0-9._-]{1,100}?)(?:\.git)?\/?$/;
 
-export function plainGithubUrl(url: unknown): string {
-  if (typeof url !== 'string') return '';
-  return GITHUB.test(url) ? url : '';
+function githubParts(url: unknown): { owner: string; repo: string } | null {
+  if (typeof url !== 'string') return null;
+  const match = GITHUB.exec(url);
+  const [owner, repo] = [match?.[1], match?.[2]];
+  return owner !== undefined && repo !== undefined && OWNER.test(owner) && SAFE_NAME.test(repo) ? { owner, repo } : null;
 }
 
+export function plainGithubUrl(url: unknown): string {
+  return githubParts(url) === null ? '' : (url as string);
+}
+
+/** The lines to copy to adopt a candidate; none when any part (owner, repository, name) is not plainly safe. */
 export function adoptLines(kind: 'skill' | 'plugin', name: string, source: string, url: string): string[] {
-  const match = GITHUB.exec(url);
-  if (!SAFE_NAME.test(name) || match?.[1] === undefined || match[2] === undefined) return [];
-  const [owner, repo] = [match[1], match[2]];
+  const parts = githubParts(url);
+  if (!SAFE_NAME.test(name) || parts === null) return [];
+  const { owner, repo } = parts;
   if (kind === 'plugin') {
     const market = SAFE_NAME.test(source) ? source : repo;
     return [`/plugin marketplace add ${owner}/${repo}`, `/plugin install ${name}@${market}`];
@@ -252,16 +256,14 @@ function artifactOf(offerId: string, root: string, value: unknown): ArtifactView
 function readDiff(root: string, rel: unknown, budget: { left: number }): { diff: string | null; truncated: boolean } {
   const file = typeof rel === 'string' ? resolveInside(root, rel) : null;
   if (file === null || budget.left <= 0) return { diff: null, truncated: false };
-  let raw: string;
-  try {
-    raw = readFileSync(file, 'utf8');
-  } catch {
-    return { diff: null, truncated: false };
-  }
   const cap = Math.min(MAX_DIFF_CHARS, budget.left);
+  // At most `cap` bytes are read (a character takes at least one byte): a huge diff never gets into memory.
+  const read = readBoundedSafe(file, cap);
+  if (read === null) return { diff: null, truncated: false };
+  const raw = read.bytes.toString('utf8');
   const clean = sanitize(raw.slice(0, cap), cap) ?? '';
   budget.left -= clean.length;
-  return { diff: clean, truncated: raw.length > cap };
+  return { diff: clean, truncated: read.truncated || raw.length > cap };
 }
 
 function attemptOf(offerId: string, root: string, run: Record<string, unknown>, budget: { left: number }): AttemptView {

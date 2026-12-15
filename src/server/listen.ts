@@ -5,7 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import { AllowedFolders } from '../actions/folders.ts';
 import { TerminalOpener } from '../actions/open.ts';
 import { createDemoCompare, type DemoCompare } from '../compare/demo.ts';
-import { findPlugin } from '../compare/plugin.ts';
+import { EXPECTED_MARKETPLACE, findPlugin, refusedPlugins } from '../compare/plugin.ts';
 import { CompareService, pluginActions, type PluginActions } from '../compare/service.ts';
 import { HookChannel } from '../hooks/channel.ts';
 import { WaitService } from '../hooks/service.ts';
@@ -121,6 +121,14 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
   const demoCompare: DemoCompare | null = source.demo && options.compare?.dataDir === undefined ? createDemoCompare() : null;
   const compareDataDir = demoCompare?.dataDir ?? options.compare?.dataDir ?? path.join(home, '.critical-thinking');
   const ctDir = demoCompare === null ? findPlugin(home, options.compare?.ctDir) : null;
+  if (demoCompare === null && ctDir === null && options.compare?.actions === undefined) {
+    const refused = refusedPlugins(home);
+    if (refused.length > 0) {
+      console.error(
+        `atalaya: found a "critical-thinking" plugin from the marketplace "${refused.join('", "')}", not from "${EXPECTED_MARKETPLACE}" (UwU8858/critical-thinking-claude). It is not run. Install the right one or start Atalaya with --ct-dir <folder>.`,
+      );
+    }
+  }
   const actions =
     options.compare?.actions !== undefined
       ? options.compare.actions

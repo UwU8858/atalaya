@@ -46,7 +46,7 @@ describe('finding the plugin', () => {
     put(home, '.claude/plugins/installed_plugins.json', JSON.stringify({ version: 2, plugins: { 'other@market': [{ installPath: tempDir('x') }], 'critical-thinking@critical-thinking-claude': [{ scope: 'user', installPath: ctDir }] } }));
     assert.equal(findPlugin(home, null), checkPluginDir(ctDir));
     const cached = tempDir('home');
-    put(cached, '.claude/plugins/cache/market/critical-thinking/0.3.0/scripts/offer.py', STUB);
+    put(cached, '.claude/plugins/cache/critical-thinking-claude/critical-thinking/0.3.0/scripts/offer.py', STUB);
     assert.ok(findPlugin(cached, undefined)?.endsWith(path.join('critical-thinking', '0.3.0')));
   });
   it('when it is not installed: null (the card then explains how to install it)', () => {

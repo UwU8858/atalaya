@@ -18,7 +18,7 @@
 //     the `csrf` query parameter. A route that nobody marked is therefore closed: when in doubt, it says no.
 // Every rejection is counted by kind (never logged with its content).
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { CSRF_HEADER, SESSION_COOKIE, sameSecret } from './auth.ts';
+import { CSRF_HEADER, SESSION_COOKIE, artifactReadToken, sameSecret } from './auth.ts';
 import type { Context } from './context.ts';
 import type { RateGroup } from './fastify-types.ts';
 import { MESSAGES, sendError } from './replies.ts';
@@ -182,8 +182,15 @@ export function registerSecurity(app: FastifyInstance, ctx: Context): void {
         return reply;
       }
       req.sessionHash = session.hash;
-      const token = header(req, CSRF_HEADER) ?? (req.routeOptions.config.sse === true || req.routeOptions.config.artifact === true ? queryParam(req.url, 'csrf') : undefined);
-      if (token === undefined || !sameSecret(token, session.csrf)) {
+      // The header carries the session token. In an address (`?csrf=`), where a frame or an event stream cannot set a
+      // header, the stream may carry the session token, but an artifact only a read-only token for its own offer.
+      const isArtifact = req.routeOptions.config.artifact === true;
+      const offerId = (req.params as { id?: unknown } | undefined)?.id;
+      const fromHeader = header(req, CSRF_HEADER);
+      const fromQuery = req.routeOptions.config.sse === true || isArtifact ? queryParam(req.url, 'csrf') : undefined;
+      const expected = fromHeader !== undefined || !isArtifact ? session.csrf : typeof offerId === 'string' ? artifactReadToken(session.csrf, offerId) : null;
+      const token = fromHeader ?? fromQuery;
+      if (token === undefined || expected === null || !sameSecret(token, expected)) {
         await reject(req, reply, 403, 'csrf', 'csrf', MESSAGES.csrf);
         return reply;
       }

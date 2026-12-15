@@ -2,7 +2,7 @@
 // by a program we do not control (and, for the artifacts, by code that Claude ran), so a path in them is a request,
 // not a fact. A path is accepted only when it is relative, plain, goes through no symbolic link and, once resolved,
 // is still inside the folder it was resolved against.
-import { lstatSync, realpathSync } from 'node:fs';
+import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 
 /** Letters, digits and . _ ~ - /, the same alphabet the server accepts in a URL path. */
@@ -39,4 +39,46 @@ export function resolveInside(root: string, rel: unknown): string | null {
   } catch {
     return null;
   }
+}
+
+export interface BoundedRead {
+  readonly bytes: Buffer;
+  /** True when the file has more than `maxBytes`: `bytes` holds only the first `maxBytes`. */
+  readonly truncated: boolean;
+}
+
+/**
+ * The one way the plugin's data files are read. It opens the path itself without following a final symbolic link
+ * (O_NOFOLLOW, so a link swapped in after the path was checked is refused) and without blocking (O_NONBLOCK, so a
+ * named pipe cannot hang the server), checks on the open descriptor that it is a regular file (a pipe or a device
+ * reports size 0 to `stat`), and reads at most `maxBytes` from that descriptor. null if it cannot be read safely.
+ */
+export function readBoundedSafe(file: string, maxBytes: number): BoundedRead | null {
+  let fd: number;
+  try {
+    fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  } catch {
+    return null;
+  }
+  try {
+    if (!fstatSync(fd).isFile()) return null;
+    const buffer = Buffer.allocUnsafe(maxBytes + 1);
+    let length = 0;
+    while (length < buffer.length) {
+      const n = readSync(fd, buffer, length, buffer.length - length, null);
+      if (n === 0) break;
+      length += n;
+    }
+    return { bytes: buffer.subarray(0, Math.min(length, maxBytes)), truncated: length > maxBytes };
+  } catch {
+    return null;
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/** The whole file as a buffer, or null when it is missing, not a regular file or bigger than `maxBytes`. */
+export function readWholeSafe(file: string, maxBytes: number): Buffer | null {
+  const read = readBoundedSafe(file, maxBytes);
+  return read === null || read.truncated ? null : read.bytes;
 }
