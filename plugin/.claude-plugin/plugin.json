@@ -1,0 +1,7 @@
+{
+  "name": "atalaya",
+  "version": "0.0.1",
+  "description": "Lets the Atalaya dashboard see and answer the permission, question and plan prompts of this terminal. Does nothing when Atalaya is not running.",
+  "author": { "name": "Santiago Guardado Cabral" },
+  "license": "Apache-2.0"
+}
