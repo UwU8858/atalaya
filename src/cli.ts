@@ -9,6 +9,7 @@ import { startServer } from './server/listen.ts';
 interface CliOptions {
   readonly port: number;
   readonly demo: boolean;
+  readonly onlyUnder: string | null;
   readonly open: boolean;
   readonly help: boolean;
   readonly version: boolean;
@@ -20,6 +21,8 @@ Usage: atalaya [options]
 
   --port <n>   Port to listen on, on 127.0.0.1 only (default ${String(DEFAULT_PORT)}; 0 picks a free one)
   --demo       Show invented terminals; never touches Claude Code
+  --only-under <folder>
+               Show only the terminals started under that folder
   --no-open    Print the link but do not open the browser
   --version    Print the version
   --help       Print this help
@@ -28,6 +31,7 @@ Usage: atalaya [options]
 export function parseArgs(argv: readonly string[]): CliOptions | { readonly error: string } {
   let port = DEFAULT_PORT;
   let demo = false;
+  let onlyUnder: string | null = null;
   let open = true;
   let help = false;
   let version = false;
@@ -37,14 +41,18 @@ export function parseArgs(argv: readonly string[]): CliOptions | { readonly erro
     else if (arg === '--no-open') open = false;
     else if (arg === '--help' || arg === '-h') help = true;
     else if (arg === '--version' || arg === '-v') version = true;
-    else if (arg === '--port' || arg.startsWith('--port=')) {
+    else if (arg === '--only-under' || arg.startsWith('--only-under=')) {
+      const raw = arg === '--only-under' ? argv[++i] : arg.slice('--only-under='.length);
+      if (raw === undefined || raw === '' || !path.isAbsolute(raw)) return { error: `--only-under needs an absolute folder (got "${raw ?? ''}")` };
+      onlyUnder = raw;
+    } else if (arg === '--port' || arg.startsWith('--port=')) {
       const raw = arg === '--port' ? argv[++i] : arg.slice('--port='.length);
       const parsed = raw === undefined ? null : parsePort(raw);
       if (parsed === null) return { error: `--port needs a number from 0 to 65535 (got "${raw ?? ''}")` };
       port = parsed;
     } else return { error: `Unknown option: ${arg}` };
   }
-  return { port, demo, open, help, version };
+  return { port, demo, onlyUnder, open, help, version };
 }
 
 function readVersion(): string {
@@ -88,7 +96,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   }
   let server;
   try {
-    server = await startServer({ port: parsed.port, demo: parsed.demo, version });
+    server = await startServer({ port: parsed.port, demo: parsed.demo, version, ...(parsed.onlyUnder === null ? {} : { onlyUnder: parsed.onlyUnder }) });
   } catch (cause) {
     const code = (cause as { code?: unknown }).code;
     console.error(code === 'EADDRINUSE' ? `atalaya: port ${String(parsed.port)} is already in use. Try --port <another>.` : `atalaya: could not start: ${cause instanceof Error ? cause.message : String(cause)}`);

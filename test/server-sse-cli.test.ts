@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import http from 'node:http';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { parseArgs } from '../src/cli.ts';
@@ -60,12 +61,17 @@ describe('demo data', () => {
 
   it('without --demo the server shows no terminals and does not pretend', async () => {
     const { startServer } = await import('../src/server/listen.ts');
-    const server = await startServer({ port: 0, version: '0.0.0-test' });
+    // No `claude` to run (and an empty home): the real source starts, finds nothing and says so.
+    const server = await startServer({ port: 0, version: '0.0.0-test', live: { home: tmpdir(), claudeExecutable: null } });
     try {
       const { cookie } = await login(server);
+      await new Promise((resolve) => setTimeout(resolve, 500));
       const reply = await raw({ port: server.port, path: '/api/state', headers: pageHeaders(server, { Cookie: cookie }) });
-      assert.deepEqual((JSON.parse(reply.text) as { demo: boolean; terminals: unknown[] }).terminals, []);
-      assert.equal((JSON.parse(reply.text) as { demo: boolean }).demo, false);
+      const body = JSON.parse(reply.text) as { demo: boolean; terminals: unknown[]; flows: object; health: string };
+      assert.deepEqual(body.terminals, []);
+      assert.deepEqual(body.flows, {});
+      assert.equal(body.demo, false);
+      assert.equal(body.health, 'no_claude');
     } finally {
       await server.close();
     }
@@ -143,8 +149,14 @@ describe('event stream', () => {
 
 describe('command line', () => {
   it('parses --port, --demo, --no-open', () => {
-    assert.deepEqual(parseArgs(['--port', '5000', '--demo', '--no-open']), { port: 5000, demo: true, open: false, help: false, version: false });
-    assert.deepEqual(parseArgs(['--port=0']), { port: 0, demo: false, open: true, help: false, version: false });
+    assert.deepEqual(parseArgs(['--port', '5000', '--demo', '--no-open']), { port: 5000, demo: true, onlyUnder: null, open: false, help: false, version: false });
+    assert.deepEqual(parseArgs(['--port=0']), { port: 0, demo: false, onlyUnder: null, open: true, help: false, version: false });
+  });
+
+  it('parses --only-under and wants an absolute folder', () => {
+    assert.equal((parseArgs(['--only-under', '/tmp/x']) as { onlyUnder: string }).onlyUnder, '/tmp/x');
+    assert.equal((parseArgs(['--only-under=/tmp/y']) as { onlyUnder: string }).onlyUnder, '/tmp/y');
+    for (const argv of [['--only-under'], ['--only-under', 'relative/dir'], ['--only-under=']]) assert.ok('error' in parseArgs(argv), argv.join(' '));
   });
 
   it('rejects a bad port and unknown options', () => {

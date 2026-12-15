@@ -33,7 +33,7 @@ export default defineConfig(
   {
     files: ['web/**/*.js'],
     languageOptions: {
-      globals: { document: 'readonly', location: 'readonly', history: 'readonly', fetch: 'readonly', EventSource: 'readonly' },
+      globals: { document: 'readonly', location: 'readonly', history: 'readonly', fetch: 'readonly', EventSource: 'readonly', setInterval: 'readonly' },
     },
   },
   atalayaRules,
