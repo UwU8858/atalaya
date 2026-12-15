@@ -2,7 +2,8 @@
 //  - the demo source (invented data, never touches Claude Code);
 //  - the live source (watcher.ts: `claude agents`, the session registry and the transcripts);
 //  - the empty source (what `createEmptySource` returns: nothing to show).
-import type { FlowEvent, SourceHealth, TerminalEvent, TerminalView } from '../shared/api.ts';
+import type { EventType, FlowEvent, HistorySegment, SourceHealth, TerminalEvent, TerminalView } from '../shared/api.ts';
+import type { WaitClosedEvent, WaitView } from '../shared/waits.ts';
 import type { FlowNode } from '../shared/flow.ts';
 import type { Launcher } from '../actions/open.ts';
 import type { TerminalState } from '../shared/state.ts';
@@ -24,8 +25,16 @@ export interface StateSource {
   poke?(sessionId: string | null, urgent: boolean): void;
   /** Runs `claude` to open a terminal (live source only). */
   readonly launcher?: Launcher;
-  /** Starts producing changes; `onChange` and `onFlow` are called for each one. */
-  start(onChange: (event: TerminalEvent) => void, onFlow: (event: FlowEvent) => void): void;
+  /** Demo only: invented earlier stretches of each lane of the day (the live source starts from what it sees). */
+  history?(): Readonly<Record<string, readonly HistorySegment[]>>;
+  /** Demo only: invented waits to show. They can never be answered (the server does not write in demo mode). */
+  waits?(): readonly WaitView[];
+  /** Starts producing changes; `onChange` and `onFlow` are called for each one, `onWait` for invented waits (demo). */
+  start(
+    onChange: (event: TerminalEvent) => void,
+    onFlow: (event: FlowEvent) => void,
+    onWait?: (type: Extract<EventType, 'wait' | 'wait_closed'>, data: WaitView | WaitClosedEvent) => void,
+  ): void;
   stop(): void;
 }
 

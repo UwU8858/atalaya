@@ -23,7 +23,17 @@ interface FastifyErrorLike {
 }
 
 export function buildSnapshot(ctx: Context): Snapshot {
-  return { epoch: ctx.hub.epoch, seq: ctx.hub.seq, demo: ctx.source.demo, terminals: ctx.source.terminals(), flows: ctx.source.flows(), waits: ctx.waits.list(), can: capabilities(ctx), health: ctx.source.health() };
+  return {
+    epoch: ctx.hub.epoch,
+    seq: ctx.hub.seq,
+    demo: ctx.source.demo,
+    terminals: ctx.source.terminals(),
+    flows: ctx.source.flows(),
+    history: ctx.history.snapshot(),
+    waits: [...ctx.waits.list(), ...(ctx.source.waits?.() ?? [])],
+    can: capabilities(ctx),
+    health: ctx.source.health(),
+  };
 }
 
 export async function buildApp(ctx: Context, webDir: string = WEB_DIR): Promise<FastifyInstance> {

@@ -6,6 +6,7 @@ import type { Capabilities } from '../shared/api.ts';
 import type { AuthStore } from './auth.ts';
 import type { ServerConfig } from './config.ts';
 import type { RejectionKind } from './security.ts';
+import type { StateHistory } from './history.ts';
 import type { EventHub } from './sse.ts';
 import type { StateSource } from './source.ts';
 
@@ -36,6 +37,8 @@ export interface Context {
   readonly rejections: Rejections;
   /** Open waits (permissions, questions, plans) and how they are answered. */
   readonly waits: WaitService;
+  /** The lanes of the day (states over time, in memory). */
+  readonly history: StateHistory;
   readonly folders: AllowedFolders;
   readonly opener: TerminalOpener;
   readonly version: string;

@@ -6,6 +6,7 @@ import type { FastifyInstance } from 'fastify';
 import type { AnswerBody } from '../shared/waits.ts';
 import { ANSWER_DECISIONS, ANSWER_TEXT_MAX } from '../shared/waits.ts';
 import type { Context } from './context.ts';
+import { DEMO_FOLDERS } from './demo.ts';
 import { sendError } from './replies.ts';
 
 const ID = { type: 'string', pattern: '^[0-9a-f]{16}$' } as const;
@@ -18,9 +19,9 @@ interface OpenBody {
 }
 
 export function registerActionRoutes(app: FastifyInstance, ctx: Context): void {
-  // The allowed folders, by opaque id.
+  // The allowed folders, by opaque id. In demo mode, invented ones (opening stays off: canOpen is false).
   app.get('/api/folders', () => ({
-    folders: ctx.folders.list().map((f) => ({ id: f.id, name: f.name, path: f.path })),
+    folders: ctx.source.demo ? DEMO_FOLDERS : ctx.folders.list().map((f) => ({ id: f.id, name: f.name, path: f.path })),
     canOpen: ctx.opener.canOpen,
   }));
 

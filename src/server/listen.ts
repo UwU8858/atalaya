@@ -12,6 +12,7 @@ import { BIND_ADDRESS, DEFAULT_PORT, ServerConfig } from './config.ts';
 import { Rejections, type Context } from './context.ts';
 import { createDemoSource } from './demo.ts';
 import type { StateSource } from './source.ts';
+import { StateHistory } from './history.ts';
 import { EventHub } from './sse.ts';
 import { createLiveSource, type LiveOptions } from '../watcher/live-source.ts';
 
@@ -98,8 +99,11 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
     },
     ...(options.openExtraArgs === undefined ? {} : { extraArgs: options.openExtraArgs }),
   });
+  const history = new StateHistory(now);
+  history.seed(source.terminals(), source.history?.() ?? {});
   const ctx: Context = {
     config,
+    history,
     auth: new AuthStore(),
     hub,
     source,
@@ -138,12 +142,16 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
 
   source.start(
     (event: TerminalEvent) => {
+      history.apply(event);
       ctx.hub.publish('terminal', event);
       if (event.removed === true) service.onTerminalState(event.id, 'removed');
       else if (event.changes.state !== undefined) service.onTerminalState(event.id, event.changes.state);
     },
     (event: FlowEvent) => {
       ctx.hub.publish('flow', event);
+    },
+    (type, data) => {
+      ctx.hub.publish(type, data);
     },
   );
 

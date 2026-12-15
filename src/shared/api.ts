@@ -27,10 +27,18 @@ export interface Snapshot {
   readonly flows: Readonly<Record<string, readonly FlowNode[]>>;
   /** Open waits: what terminals are asking and can be answered from here. */
   readonly waits: readonly WaitView[];
+  /** The states each terminal went through today, oldest first: the lanes of the day. */
+  readonly history: Readonly<Record<string, readonly HistorySegment[]>>;
   /** What this run lets the page do. In demo mode and with --view-only nothing writes. */
   readonly can: Capabilities;
   /** How the watcher is doing: the page may say so when it is not `ok`. */
   readonly health: SourceHealth;
+}
+
+/** One stretch of a lane: the terminal was in `state` from `fromMs` until the next stretch (or now). */
+export interface HistorySegment {
+  readonly state: TerminalState;
+  readonly fromMs: number;
 }
 
 /** What the page may do: answer a wait, open a terminal. */
