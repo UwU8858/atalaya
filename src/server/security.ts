@@ -2,13 +2,17 @@
 //  1. The remote address is loopback.                                      -> else 403
 //  2. Host is exactly localhost:<port> or 127.0.0.1:<port>.                -> else 421 (DNS rebinding)
 //     With Host 127.0.0.1 only GET /api/health is served; GET / is redirected (308) to localhost.
+//     The path must be plain and canonical: only letters, digits and . _ ~ - /, no // and no . or ..
+//     segment. Anything else (a `%` above all, or `;`) is -> 400. The router would decode "/%61pi/state" into
+//     "/api/state", so no rule ever reads the raw URL to decide: they use the route Fastify matched.
 //  3. OPTIONS                                                               -> 403 (there is no CORS)
 //  4. Methods that change something: exact Origin, Sec-Fetch-Site same-origin when present
 //     (-> 403) and Content-Type application/json (-> 415).
 //  5. GET under /api: Sec-Fetch-Site same-origin or none, and an Origin, if sent, must be our own.
 //     The event stream demands Sec-Fetch-Site: same-origin exactly.
-//  6. /api routes that are not public need the session cookie (-> 401), and the ones that change
-//     something also need the CSRF token (-> 403).
+//  6. EVERY route needs the session cookie (-> 401) unless it was marked `public` when it was registered
+//     (health, the key exchange and the page shell), and the ones that change something also need the CSRF
+//     token (-> 403). A route that nobody marked is therefore closed: when in doubt, it says no.
 // Every rejection is counted by kind (never logged with its content).
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { CSRF_HEADER, SESSION_COOKIE, sameSecret } from './auth.ts';
@@ -41,7 +45,7 @@ export const SECURITY_HEADERS: Readonly<Record<string, string>> = Object.freeze(
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
 });
 
-export type RejectionKind = 'remote' | 'host' | 'options' | 'origin' | 'sec-fetch-site' | 'content-type' | 'no-session' | 'csrf' | 'rate' | 'hook';
+export type RejectionKind = 'remote' | 'host' | 'path' | 'options' | 'origin' | 'sec-fetch-site' | 'content-type' | 'no-session' | 'csrf' | 'rate' | 'hook';
 
 const MUTATIONS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const LOOPBACK = new Set(['127.0.0.1', '::ffff:127.0.0.1']);
@@ -50,6 +54,12 @@ const RATE_LIMITS: Readonly<Record<RateGroup, number>> = { auth: 10, answer: 120
 function pathOnly(url: string): string {
   const i = url.indexOf('?');
   return i === -1 ? url : url.slice(0, i);
+}
+
+/** Plain paths only: no percent-encoding, no `;`, no `\`, no empty, `.` or `..` segments. */
+export function isCanonicalPath(route: string): boolean {
+  if (!/^\/[A-Za-z0-9._~/-]*$/.test(route)) return false;
+  return !route.slice(1).split('/').some((segment, i, all) => segment === '.' || segment === '..' || (segment === '' && i < all.length - 1));
 }
 
 function header(req: FastifyRequest, name: string): string | undefined {
@@ -100,6 +110,10 @@ export function registerSecurity(app: FastifyInstance, ctx: Context): void {
       return reply;
     }
     const route = pathOnly(req.url);
+    if (!isCanonicalPath(route)) {
+      await reject(req, reply, 400, 'path', 'bad_path', MESSAGES.path);
+      return reply;
+    }
     if (host.startsWith('127.0.0.1:')) {
       // Only health checks by IP are served; the page itself lives at localhost (one origin, one cookie jar).
       if (req.method === 'GET' && route === '/api/health') return;
@@ -114,6 +128,8 @@ export function registerSecurity(app: FastifyInstance, ctx: Context): void {
       await reject(req, reply, 403, 'options', 'no_cors', MESSAGES.options);
       return reply;
     }
+    // Spelled any way, a path that looks like /api is treated as API (the router matches it case-sensitively).
+    const apiish = /^\/api(?:\/|$)/i.test(route);
     const origin = header(req, 'origin');
     const site = header(req, 'sec-fetch-site');
     if (MUTATIONS.has(req.method)) {
@@ -129,7 +145,7 @@ export function registerSecurity(app: FastifyInstance, ctx: Context): void {
         await reject(req, reply, 415, 'content-type', 'json_only', MESSAGES.contentType);
         return reply;
       }
-    } else if (route.startsWith('/api/')) {
+    } else if (apiish) {
       if (origin !== undefined && origin !== config.origin) {
         await reject(req, reply, 403, 'origin', 'origin_not_allowed', MESSAGES.origin);
         return reply;
@@ -142,8 +158,12 @@ export function registerSecurity(app: FastifyInstance, ctx: Context): void {
       }
     }
 
-    // Session cookie and CSRF token for every non-public /api route.
-    if (route.startsWith('/api/') && req.routeOptions.config.public !== true) {
+    // Session cookie and CSRF token for every route that was not marked public. The decision uses the route
+    // Fastify matched (`routeOptions`), never the raw URL. A public route can only live under /api by being
+    // registered there: a wildcard (the page shell) never makes an /api-looking path public.
+    const matched = req.routeOptions.url ?? '';
+    const isPublic = req.routeOptions.config.public === true && (!apiish || matched.startsWith('/api/'));
+    if (!isPublic) {
       const session = ctx.auth.find(req.cookies[SESSION_COOKIE]);
       if (session === null) {
         await reject(req, reply, 401, 'no-session', 'no_session', MESSAGES.noSession);

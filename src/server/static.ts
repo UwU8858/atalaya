@@ -46,11 +46,12 @@ export function resolveFile(root: string, requested: string): string | null {
 }
 
 export function registerStatic(app: FastifyInstance, root: string): void {
-  // No `public` flag: the page shell is outside /api (never checked), and unknown /api paths must still need a session.
-  // Fastify adds the HEAD route of each GET by itself.
+  // The page shell is public, except that a wildcard never makes an /api-looking path public: unknown /api
+  // paths still need a session (see security.ts). Fastify adds the HEAD route of each GET by itself.
   app.route({
     method: 'GET',
     url: '/*',
+    config: { public: true },
     handler: (req, reply) => {
       const route = req.url.split('?')[0] ?? '/';
       // /api never serves files: an unknown API route is a plain 404.

@@ -13,6 +13,7 @@ export const MESSAGES = Object.freeze({
   origin: 'The request does not come from the Atalaya window.',
   secFetchSite: 'The request comes from another site.',
   contentType: 'Only JSON is accepted.',
+  path: 'That address is not valid.',
   options: 'Atalaya does not accept cross-site requests.',
   noSession: 'Open Atalaya from the link the command printed.',
   badKey: 'That start key is not valid or was already used.',
