@@ -11,3 +11,10 @@ ul { list-style: none; padding: 0; }
 .node-needs_permission, .state-needs_permission, .state-asking, .state-plan_pending, .state-waits_in_terminal, .node-waiting { color: #b60; }
 .node-failed, .state-failed { color: #b00; }
 .node-done, .node-stopped, .node-unknown, .state-ready, .state-stopped { color: #666; }
+
+.wait { border: 1px solid #b60; border-radius: 6px; padding: 0.5rem 0.75rem; margin: 0.75rem 0; background: #fff8ef; }
+.wait h3 { margin: 0 0 0.25rem; font-size: 1rem; }
+.wait pre { white-space: pre-wrap; max-height: 12rem; overflow: auto; background: #fff; padding: 0.5rem; }
+.wait button, #open button { margin-right: 0.5rem; }
+#open label { display: block; margin: 0.25rem 0; }
+#notice { background: #eef2ff; padding: 0.4rem 0.6rem; }

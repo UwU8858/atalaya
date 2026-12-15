@@ -11,7 +11,19 @@
       <h1>Atalaya</h1>
       <p id="status">Connecting...</p>
       <p id="waiting" hidden></p>
+      <p id="notice" role="status" hidden></p>
+      <div id="waits" hidden></div>
       <ul id="terminals"></ul>
+      <section id="open" hidden>
+        <h2>Open a terminal</h2>
+        <form id="open-form">
+          <label>Folder <select id="open-folder" name="folderId"></select></label>
+          <label>Sub-folder (optional) <input name="subfolder" type="text" maxlength="300" /></label>
+          <label>Name <input name="name" type="text" maxlength="40" required pattern="[a-z0-9][a-z0-9\-]*" /></label>
+          <label>Task <input name="task" type="text" maxlength="2000" required /></label>
+          <button type="submit">Open</button>
+        </form>
+      </section>
       <h2 id="flow-title" hidden>Flow</h2>
       <ul id="flow" class="tree"></ul>
     </main>
