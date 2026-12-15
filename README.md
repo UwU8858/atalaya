@@ -64,3 +64,7 @@ npm run verify    # types, lint, tests, personal-data scan and secret scan
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+## Measured (E2 and E3)
+
+Real run, Claude Code 2.1.347, haiku, 5 terminals started together, one with 3 background subagents (`--only-under` a scratch folder). CPU of the watcher: 0.36 s of its own plus 1.68 s of the `claude agents` children over 218 s, about 0.9 % of one core (limit 5 %). Latency from the transcript timestamp to the flow event: a subagent shows up in 0.4 to 1.0 s and ends in its right state (done) 0.15 to 0.25 s after it finishes (limit 2 s).
