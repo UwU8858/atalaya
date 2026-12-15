@@ -3,6 +3,8 @@
 A small dashboard, running on your own computer, to watch your Claude Code terminals, answer the
 ones that are waiting for you, and open a new one.
 
+![Atalaya in light theme: the lanes of the day, a card per terminal and the flow of the chosen one](docs/images/atalaya-light.png)
+
 > Atalaya is an independent open source project. It is **not** an official Anthropic product and is
 > not affiliated with or endorsed by Anthropic. "Claude" and "Claude Code" are trademarks of Anthropic.
 
@@ -12,6 +14,15 @@ terminals exist, with the final interface: the lanes of your day, a card per ter
 the card), the flow of the chosen terminal as a timeline, and a form to open a new one. English and Spanish (chosen from
 your browser, with a selector), light and dark, keyboard and screen-reader friendly, desktop and phone.
 A complete README comes with the first release.
+
+## Screenshots
+
+<p>
+  <img src="docs/images/atalaya-dark.png" alt="Atalaya in dark theme on a desktop" width="62%">
+  <img src="docs/images/atalaya-phone.png" alt="Atalaya in light theme on a phone" width="22%">
+</p>
+
+These screenshots come from the `--demo` mode: everything you see in them is invented.
 
 ## Try the demo
 
