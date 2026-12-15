@@ -1,0 +1,45 @@
+{
+  "note": "SHA-256 of private words, lowercase. \"prefix\": a token that starts with it; \"word\": a whole token. See scripts/scan-personal.mjs.",
+  "words": [
+    {
+      "rule": "private-word",
+      "match": "prefix",
+      "length": 6,
+      "sha256": "cef0640f835582e642129e31b7186c580084601528b00b30e5ce853cddd768c7"
+    },
+    {
+      "rule": "private-name",
+      "match": "prefix",
+      "length": 3,
+      "sha256": "24c6ff6dfda27974112f3d8e740c409c73524d642f485260295aed772472a44b"
+    },
+    {
+      "rule": "private-name",
+      "match": "prefix",
+      "length": 5,
+      "notNext": "n",
+      "sha256": "f5bed22b9f4bed888f77f06c03a5d6aaef691682aa2820f6158919427f905194"
+    },
+    {
+      "rule": "private-name",
+      "match": "prefix",
+      "length": 8,
+      "sha256": "49faaade493be8b6b6164ee67f7e4d101812a5dda970d6ca693dda8b8cf82e4b"
+    },
+    {
+      "rule": "private-word",
+      "match": "word",
+      "sha256": "a6abdcbab7fea5f904e3883bf074f70c891e92f55df5df6ec29babdb105ccfd1"
+    },
+    {
+      "rule": "private-word",
+      "match": "word",
+      "sha256": "e43677b6cf98cde896fb622728552db707845ef23b953fc52aa09ef818ea9e05"
+    },
+    {
+      "rule": "private-word",
+      "match": "word",
+      "sha256": "724f97d772e1c9b1e15746e624c178386b04a879329e15a58a1d77e680953167"
+    }
+  ]
+}

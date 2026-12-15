@@ -9,19 +9,30 @@
 //
 // Usage: node scripts/scan-personal.mjs [--root <dir>]
 //
-// The banned words are written in pieces so that this file does not trip over itself; the file is
-// also excluded from the scan on purpose.
+// The private words are NOT written anywhere in this repository: scripts/private-words.json holds only their SHA-256
+// hashes (of the lowercase word). Each word-like token of the text is hashed and looked up, so the list cannot be read
+// back from the repository. (A short, common word can still be guessed from its hash: this hides a list, it is not
+// encryption.) `--words <file>` uses another list; the tests use invented words.
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 const join = (...parts) => parts.join('');
 
-/** Private words. `\b` keeps ordinary English words (such as "unambiguous") out of trouble. */
-const WORD_RULES = [
-  { id: 'private-word', re: new RegExp(`\\b(?:${join('van', 'dor')}|(?:${join('iz', 'zi')}|${join('un', 'am')}|${join('gla', 'dos')})\\b)`, 'i') },
-  { id: 'private-name', re: new RegExp(`\\b(?:${join('sg', 'c')}|${join('fal', 'co')}(?!n)|${join('santi', 'ago')})`, 'i') },
-];
+const sha256 = (text) => createHash('sha256').update(text).digest('hex');
+
+function loadWords(file) {
+  const data = JSON.parse(readFileSync(file, 'utf8'));
+  const words = Array.isArray(data.words) ? data.words : [];
+  for (const w of words) {
+    if (!/^[0-9a-f]{64}$/.test(w.sha256) || (w.match !== 'prefix' && w.match !== 'word') || (w.match === 'prefix' && !(Number.isInteger(w.length) && w.length >= 2))) {
+      throw new Error(`scan-personal: bad entry in ${file}`);
+    }
+  }
+  if (words.length === 0) throw new Error(`scan-personal: no words in ${file}`);
+  return words;
+}
 
 /** The author's full name may appear (LICENSE, NOTICE, package.json, README credits). */
 const AUTHOR = join('Santi', 'ago Guardado Cabral');
@@ -64,6 +75,24 @@ const ALLOW_RE = /scan-personal-allow:\s*([a-z-]+)\s*\(([^)]*\S[^)]*)\)\s*$/;
 /** Generated files: only paths, e-mails and secrets are checked (their hashes can look like words). */
 const GENERATED_FILES = new Set(['package-lock.json']);
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'coverage']);
+
+const wordsIndex = process.argv.indexOf('--words');
+const PRIVATE = loadWords(wordsIndex !== -1 && process.argv[wordsIndex + 1] ? path.resolve(process.argv[wordsIndex + 1]) : path.join(import.meta.dirname, 'private-words.json'));
+
+/** The rules (ids) whose private words appear in `text`, by hash. Tokens are runs of letters, compared in lowercase. */
+function privateHits(text) {
+  const hits = new Set();
+  for (const token of text.toLowerCase().match(/[a-z]+/g) ?? []) {
+    for (const w of PRIVATE) {
+      if (w.match === 'word') {
+        if (token.length >= 2 && sha256(token) === w.sha256) hits.add(w.rule);
+      } else if (token.length >= w.length && sha256(token.slice(0, w.length)) === w.sha256 && (w.notNext === undefined || token[w.length] !== w.notNext)) {
+        hits.add(w.rule);
+      }
+    }
+  }
+  return hits;
+}
 
 const rootIndex = process.argv.indexOf('--root');
 const root = path.resolve(rootIndex !== -1 && process.argv[rootIndex + 1] ? process.argv[rootIndex + 1] : path.join(import.meta.dirname, '..'));
@@ -112,9 +141,7 @@ function scanLine(file, number, rawLine, generated) {
     }
   }
   if (!generated) {
-    for (const { id, re } of WORD_RULES) {
-      if (re.test(line)) report(file, number, id, rawLine);
-    }
+    for (const id of privateHits(line)) report(file, number, id, '(private word)');
   }
   for (const match of line.matchAll(EMAIL_RE)) {
     const domain = (match[1] ?? '').toLowerCase();
