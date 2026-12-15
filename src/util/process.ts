@@ -19,6 +19,8 @@ export const ALLOWED_VARIABLES = [
   'XDG_RUNTIME_DIR',
   'WSL_DISTRO_NAME',
   'WSL_INTEROP',
+  // Where the running Atalaya keeps its private channel: a terminal it opens must find the same one.
+  'ATALAYA_STATE_DIR',
 ] as const;
 
 /** Never passed on, even if somebody adds them to the list by mistake. */

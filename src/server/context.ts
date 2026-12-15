@@ -1,4 +1,8 @@
 // Everything a route needs, built once at start.
+import type { AllowedFolders } from '../actions/folders.ts';
+import type { TerminalOpener } from '../actions/open.ts';
+import type { WaitService } from '../hooks/service.ts';
+import type { Capabilities } from '../shared/api.ts';
 import type { AuthStore } from './auth.ts';
 import type { ServerConfig } from './config.ts';
 import type { RejectionKind } from './security.ts';
@@ -30,6 +34,14 @@ export interface Context {
   readonly hub: EventHub;
   readonly source: StateSource;
   readonly rejections: Rejections;
+  /** Open waits (permissions, questions, plans) and how they are answered. */
+  readonly waits: WaitService;
+  readonly folders: AllowedFolders;
+  readonly opener: TerminalOpener;
   readonly version: string;
   readonly now: () => number;
+}
+
+export function capabilities(ctx: Pick<Context, 'waits' | 'opener'>): Capabilities {
+  return { answer: ctx.waits.writable, open: ctx.opener.canOpen };
 }

@@ -149,8 +149,15 @@ describe('event stream', () => {
 
 describe('command line', () => {
   it('parses --port, --demo, --no-open', () => {
-    assert.deepEqual(parseArgs(['--port', '5000', '--demo', '--no-open']), { port: 5000, demo: true, onlyUnder: null, open: false, help: false, version: false });
-    assert.deepEqual(parseArgs(['--port=0']), { port: 0, demo: false, onlyUnder: null, open: true, help: false, version: false });
+    assert.deepEqual(parseArgs(['--port', '5000', '--demo', '--no-open']), { port: 5000, demo: true, onlyUnder: null, folders: [], viewOnly: false, open: false, help: false, version: false });
+    assert.deepEqual(parseArgs(['--port=0']), { port: 0, demo: false, onlyUnder: null, folders: [], viewOnly: false, open: true, help: false, version: false });
+  });
+
+  it('parses --folder (repeatable, absolute) and --view-only', () => {
+    const parsed = parseArgs(['--folder', '/tmp/a', '--folder=/tmp/b', '--view-only']) as unknown as { folders: string[]; viewOnly: boolean };
+    assert.deepEqual(parsed.folders, ['/tmp/a', '/tmp/b']);
+    assert.equal(parsed.viewOnly, true);
+    for (const argv of [['--folder'], ['--folder', 'relative'], ['--folder=']]) assert.ok('error' in parseArgs(argv), argv.join(' '));
   });
 
   it('parses --only-under and wants an absolute folder', () => {

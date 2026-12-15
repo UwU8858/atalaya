@@ -4,6 +4,7 @@
 // Always execFile-style (argument list, no shell), with a deadline, a capped output, a fixed working
 // folder WITHOUT a `.claude/` inside (`agents` reads the `.claude/settings.json` of its folder) and an
 // allow-listed environment plus DISABLE_AUTOUPDATER=1. No child receives CLAUDE_*, CLAUDECODE or ANTHROPIC_*.
+// Writes to a terminal only through `open`, with arguments built by actions/args.ts.
 import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { allowedEnvironment, resolveExecutable, runProcess, type ProcessResult } from '../util/process.ts';
@@ -12,6 +13,7 @@ import { allowedEnvironment, resolveExecutable, runProcess, type ProcessResult }
 export const AGENTS_TIMEOUT_MS = 5_000;
 export const AGENTS_MAX_BYTES = 2 * 1024 * 1024;
 const VERSION_TIMEOUT_MS = 10_000;
+const OPEN_TIMEOUT_MS = 30_000;
 
 /**
  * Finds the `claude` executable: the PATH first, then next to the node that runs this program, then the
@@ -69,10 +71,10 @@ export class Claude {
     return this.#executable;
   }
 
-  async #run(args: readonly string[], timeoutMs: number, maxBytes: number): Promise<ProcessResult | null> {
+  async #run(args: readonly string[], timeoutMs: number, maxBytes: number, cwd: string = this.#options.cwd): Promise<ProcessResult | null> {
     if (this.#executable === null && this.#options.executable === undefined) this.#executable = resolveClaude(this.#options.home);
     if (this.#executable === null) return null;
-    const result = await runProcess(this.#executable, args, { timeoutMs, cwd: this.#options.cwd, env: claudeEnvironment(), maxBytes });
+    const result = await runProcess(this.#executable, args, { timeoutMs, cwd, env: claudeEnvironment(), maxBytes });
     // ENOENT (it moved with an update): look for it again next time.
     if (result.error !== null && /ENOENT/.test(result.error)) this.#executable = null;
     return result;
@@ -85,6 +87,14 @@ export class Claude {
   agents(under?: string): Promise<ProcessResult | null> {
     const args = ['agents', '--json', '--all', ...(under === undefined ? [] : ['--cwd', under])];
     return this.#run(args, AGENTS_TIMEOUT_MS, AGENTS_MAX_BYTES);
+  }
+
+  /**
+   * Runs `claude <args>` with `cwd` as its working folder: how a new background terminal is opened. The caller
+   * (actions/open.ts) has already checked the folder and built the arguments.
+   */
+  open(args: readonly string[], cwd: string): Promise<ProcessResult | null> {
+    return this.#run(args, OPEN_TIMEOUT_MS, 64 * 1024, cwd);
   }
 
   async version(): Promise<string | null> {

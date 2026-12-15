@@ -25,6 +25,8 @@ export interface LiveOptions {
   readonly flowWaitMs?: number;
   readonly flowMaxMs?: number;
   readonly flowRescanMs?: number;
+  /** A hook said this terminal's pending permission is a plan (set by the server once hooks run). */
+  readonly planPending?: (sessionId: string) => boolean;
 }
 
 export interface LiveSource extends StateSource {
@@ -45,6 +47,7 @@ export function createLiveSource(options: LiveOptions = {}): LiveSource {
   let tracker: FlowTracker | null = null;
   let lookout: Lookout | null = null;
   let scratch: string | null = null;
+  let claudeRef: Claude | null = null;
   let started = false;
 
   return {
@@ -53,12 +56,19 @@ export function createLiveSource(options: LiveOptions = {}): LiveSource {
     terminals: () => terminals?.list() ?? [],
     flows: (): Readonly<Record<string, readonly FlowNode[]>> => tracker?.snapshot() ?? {},
     lookoutStats: () => lookout?.stats ?? null,
+    stateOf: (sid) => terminals?.view(sid)?.state ?? null,
+    poke(sid: string | null, urgent: boolean): void {
+      if (sid !== null) terminals?.reclassify(sid);
+      lookout?.request(urgent ? 'manual' : 'flap', urgent);
+    },
+    launcher: { run: (args, cwd) => claudeRef?.open(args, cwd) ?? Promise.resolve(null) },
     start(onChange: (event: TerminalEvent) => void, onFlow: (event: FlowEvent) => void): void {
       if (started) return;
       started = true;
       // `claude agents` reads the `.claude/` of the folder it runs in: it runs in an empty one of our own.
       scratch = mkdtempSync(path.join(tmpdir(), 'atalaya-'));
       const claude = new Claude({ home, cwd: scratch, ...(options.claudeExecutable === undefined ? {} : { executable: options.claudeExecutable }) });
+      claudeRef = claude;
       const git = new GitInfoCache(now);
       const flowTracker = new FlowTracker({
         claudeDir,
@@ -76,7 +86,11 @@ export function createLiveSource(options: LiveOptions = {}): LiveSource {
       const list = new Terminals({
         now,
         gitInfo: (cwd) => git.read(cwd),
-        facts: { hasLiveWork: (sid) => flowTracker.hasLiveWork(sid), terminalLine: (sid, state) => flowTracker.terminalLine(sid, state) },
+        facts: {
+          hasLiveWork: (sid) => flowTracker.hasLiveWork(sid),
+          terminalLine: (sid, state) => flowTracker.terminalLine(sid, state),
+          ...(options.planPending === undefined ? {} : { planPending: options.planPending }),
+        },
         onChange: (event) => {
           onChange(event);
           if (event.removed === true) return;
@@ -103,6 +117,7 @@ export function createLiveSource(options: LiveOptions = {}): LiveSource {
       lookout?.stop();
       tracker?.close();
       lookout = null;
+      claudeRef = null;
       tracker = null;
       terminals = null;
       started = false;

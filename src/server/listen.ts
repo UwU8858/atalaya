@@ -1,5 +1,10 @@
 // Starts the server on 127.0.0.1. The address is not a parameter: there is no way to listen elsewhere.
+import { homedir } from 'node:os';
 import type { FastifyInstance } from 'fastify';
+import { AllowedFolders } from '../actions/folders.ts';
+import { TerminalOpener } from '../actions/open.ts';
+import { HookChannel } from '../hooks/channel.ts';
+import { WaitService } from '../hooks/service.ts';
 import type { FlowEvent, TerminalEvent } from '../shared/api.ts';
 import { buildApp, buildSnapshot, WEB_DIR } from './app.ts';
 import { AuthStore } from './auth.ts';
@@ -22,6 +27,21 @@ export interface StartOptions {
   readonly live?: Omit<LiveOptions, 'onlyUnder'>;
   readonly webDir?: string;
   readonly now?: () => number;
+  /**
+   * Where the private channel of the hooks lives. Without it there is no channel (demo mode and most tests):
+   * nothing can be answered and no terminal asks Atalaya anything.
+   */
+  readonly stateDir?: string;
+  /** Folders a new terminal may be opened in (absolute paths). Empty: opening is off. */
+  readonly folders?: readonly string[];
+  /** Watch only: no channel, no answers, no new terminals. */
+  readonly viewOnly?: boolean;
+  /** Home folder (default: the user's): `$HOME` is never an allowed place. */
+  readonly home?: string;
+  /** Tests: shorter heartbeat for the waits, and more arguments for the `claude` that opens terminals. */
+  readonly heartbeatMs?: number;
+  readonly waitLimits?: { readonly maxOpen?: number; readonly maxPerSession?: number };
+  readonly openExtraArgs?: readonly string[];
 }
 
 export interface RunningServer {
@@ -35,22 +55,83 @@ export interface RunningServer {
 
 export async function startServer(options: StartOptions): Promise<RunningServer> {
   const config = new ServerConfig(options.port ?? DEFAULT_PORT);
+  const now = options.now ?? Date.now;
+  let waits: WaitService | null = null;
   const source =
     options.source ??
-    (options.demo === true ? createDemoSource() : createLiveSource({ ...options.live, ...(options.onlyUnder === undefined ? {} : { onlyUnder: options.onlyUnder }) }));
+    (options.demo === true
+      ? createDemoSource()
+      : createLiveSource({
+          ...options.live,
+          ...(options.onlyUnder === undefined ? {} : { onlyUnder: options.onlyUnder }),
+          planPending: (sid) => waits?.planPending(sid) ?? false,
+        }));
+  // Writing (answering, opening) is only for the real thing: never in demo mode or when asked to only watch.
+  const writable = !source.demo && options.viewOnly !== true;
+  const folders = new AllowedFolders(writable ? (options.folders ?? []) : [], options.home ?? homedir());
+  const hub = new EventHub(options.version);
+  const rejections = new Rejections();
+  const service = new WaitService({
+    now,
+    writable: writable && options.stateDir !== undefined,
+    publish: (type, data) => {
+      hub.publish(type, data);
+    },
+    poke: (sid, urgent) => {
+      source.poke?.(sid, urgent);
+    },
+    stateOf: (sid) => source.stateOf?.(sid) ?? null,
+    onSuspicious: () => {
+      rejections.count('hook');
+    },
+    ...(options.heartbeatMs === undefined ? {} : { heartbeatMs: options.heartbeatMs }),
+    ...(options.waitLimits?.maxOpen === undefined ? {} : { maxOpen: options.waitLimits.maxOpen }),
+    ...(options.waitLimits?.maxPerSession === undefined ? {} : { maxPerSession: options.waitLimits.maxPerSession }),
+  });
+  waits = service;
+  const opener = new TerminalOpener({
+    folders,
+    launcher: source.launcher ?? null,
+    writable,
+    onOpened: () => {
+      source.poke?.(null, true);
+    },
+    ...(options.openExtraArgs === undefined ? {} : { extraArgs: options.openExtraArgs }),
+  });
   const ctx: Context = {
     config,
     auth: new AuthStore(),
-    hub: new EventHub(options.version),
+    hub,
     source,
-    rejections: new Rejections(),
+    rejections,
+    waits: service,
+    folders,
+    opener,
     version: options.version,
-    now: options.now ?? Date.now,
+    now,
   };
   ctx.hub.setSnapshot(() => buildSnapshot(ctx));
   const app = await buildApp(ctx, options.webDir ?? WEB_DIR);
 
-  await app.listen({ host: BIND_ADDRESS, port: config.port });
+  // The private channel of the hooks comes up first: if another Atalaya owns the folder, nothing else starts.
+  const channel =
+    writable && options.stateDir !== undefined
+      ? new HookChannel({
+          stateDir: options.stateDir,
+          service,
+          onRejected: () => {
+            rejections.count('hook');
+          },
+        })
+      : null;
+  try {
+    await channel?.start();
+    await app.listen({ host: BIND_ADDRESS, port: config.port });
+  } catch (cause) {
+    await channel?.close();
+    await app.close();
+    throw cause;
+  }
   const address = app.server.address();
   if (address === null || typeof address === 'string') throw new Error('The server did not report a TCP address.');
   config.bindPort(address.port);
@@ -58,6 +139,8 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
   source.start(
     (event: TerminalEvent) => {
       ctx.hub.publish('terminal', event);
+      if (event.removed === true) service.onTerminalState(event.id, 'removed');
+      else if (event.changes.state !== undefined) service.onTerminalState(event.id, event.changes.state);
     },
     (event: FlowEvent) => {
       ctx.hub.publish('flow', event);
@@ -81,6 +164,8 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
     url: `${config.origin}/#k=${ctx.auth.startKey}`,
     async close() {
       clearInterval(healthTimer);
+      service.close();
+      await channel?.close();
       source.stop();
       ctx.hub.closeAll('stopping');
       await app.close();

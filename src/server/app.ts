@@ -4,16 +4,18 @@ import path from 'node:path';
 import fastifyCookie from '@fastify/cookie';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { Snapshot } from '../shared/api.ts';
+import { packageRoot } from '../util/root.ts';
 import { BODY_MAX_BYTES } from '../shared/constants.ts';
 import { SESSION_COOKIE } from './auth.ts';
-import type { Context } from './context.ts';
+import { capabilities, type Context } from './context.ts';
+import { registerActionRoutes } from './routes-actions.ts';
 import './fastify-types.ts';
 import { MESSAGES, sendError } from './replies.ts';
 import { registerSecurity, SECURITY_HEADERS } from './security.ts';
 import { registerStatic } from './static.ts';
 
 /** Folder with the page (web/), next to src/ and dist/. */
-export const WEB_DIR = path.resolve(import.meta.dirname, '..', '..', 'web');
+export const WEB_DIR = path.join(packageRoot(), 'web');
 
 interface FastifyErrorLike {
   readonly statusCode?: number;
@@ -21,7 +23,7 @@ interface FastifyErrorLike {
 }
 
 export function buildSnapshot(ctx: Context): Snapshot {
-  return { epoch: ctx.hub.epoch, seq: ctx.hub.seq, demo: ctx.source.demo, terminals: ctx.source.terminals(), flows: ctx.source.flows(), health: ctx.source.health() };
+  return { epoch: ctx.hub.epoch, seq: ctx.hub.seq, demo: ctx.source.demo, terminals: ctx.source.terminals(), flows: ctx.source.flows(), waits: ctx.waits.list(), can: capabilities(ctx), health: ctx.source.health() };
 }
 
 export async function buildApp(ctx: Context, webDir: string = WEB_DIR): Promise<FastifyInstance> {
@@ -81,6 +83,8 @@ export async function buildApp(ctx: Context, webDir: string = WEB_DIR): Promise<
   });
 
   app.get('/api/state', () => buildSnapshot(ctx));
+
+  registerActionRoutes(app, ctx);
 
   app.get('/api/events', { config: { sse: true } }, (req, reply) => {
     if (req.sessionHash === null) return sendError(reply, 401, 'no_session', MESSAGES.noSession);

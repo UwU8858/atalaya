@@ -2,7 +2,7 @@
 // reason of every request.
 import type { RejectionKind } from './security.ts';
 
-export type RateGroup = 'auth';
+export type RateGroup = 'auth' | 'answer' | 'open';
 
 declare module 'fastify' {
   interface FastifyContextConfig {
