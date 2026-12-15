@@ -1,7 +1,7 @@
 // Helpers for the hook tests: a real server with its private channel in a temporary folder, the real hook client run as a
 // child process (as Claude Code runs it), and plain HTTP calls to the answer routes. No real Claude Code involved.
 import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { StateSource } from '../../src/server/source.ts';
@@ -29,8 +29,16 @@ export function quietSource(states: Map<string, string> = new Map()): StateSourc
   };
 }
 
+const made = new Set<string>();
+// Every file of tests runs in its own process: its temporary folders are removed when that process ends.
+process.once('exit', () => {
+  for (const dir of made) rmSync(dir, { recursive: true, force: true });
+});
+
 export function tempDir(prefix: string): string {
-  return mkdtempSync(path.join(tmpdir(), `atalaya-test-${prefix}-`));
+  const dir = mkdtempSync(path.join(tmpdir(), `atalaya-test-${prefix}-`));
+  made.add(dir);
+  return dir;
 }
 
 export interface HookServer {

@@ -1,0 +1,157 @@
+// The demo page in a real browser: it loads without errors, an answer says it was not sent, the Compare view shows the
+// reputation of every option in its three places, and it holds up on a phone, in the dark and in Spanish.
+import assert from 'node:assert/strict';
+import { after, before, describe, it } from 'node:test';
+import type { Browser } from 'playwright-core';
+import { launch, open, overflowsSideways, startDemo, type Demo } from './helpers.ts';
+
+let browser: Browser;
+before(async () => {
+  browser = await launch();
+});
+after(async () => {
+  await browser.close();
+});
+
+/** Runs a test body against a fresh demo and a fresh page, and cleans up. */
+async function withDemo(options: Parameters<typeof open>[2], body: (o: Awaited<ReturnType<typeof open>>, demo: Demo) => Promise<void>): Promise<void> {
+  const demo = await startDemo();
+  const opened = await open(browser, demo, options);
+  try {
+    await body(opened, demo);
+    assert.deepEqual(opened.problems, [], 'the page reported problems');
+  } finally {
+    await opened.context.close();
+    await demo.stop();
+  }
+}
+
+describe('the demo page', () => {
+  it('loads: terminals, lanes of the day, the demo notice and no errors', () =>
+    withDemo({}, async ({ page }) => {
+      assert.match(await page.title(), /^(?:\(\d+\) )?Atalaya$/);
+      assert.ok((await page.locator('.card').count()) >= 5);
+      assert.match(await page.locator('body').innerText(), /Demo: everything here is invented/);
+      assert.match(await page.locator('#summary').innerText(), /5 terminals today/);
+      assert.ok(!(await overflowsSideways(page)));
+    }));
+
+  it('answering in the demo says nothing was sent and marks the card', () =>
+    withDemo({}, async ({ page }) => {
+      await page.click('[data-k="allow-de00000000000001"]');
+      await page.waitForSelector('#notice:not([hidden])');
+      assert.match(await page.locator('#notice').innerText(), /Demo: nothing was sent/);
+      assert.match(await page.locator('.sent').first().innerText(), /Demo: nothing was sent/);
+    }));
+
+  it('opening a terminal in the demo opens nothing', () =>
+    withDemo({}, async ({ page }) => {
+      await page.getByRole('button', { name: 'Open a terminal' }).click();
+      await page.waitForSelector('dialog[open]');
+      const text = await page.locator('dialog[open]').innerText();
+      assert.match(text, /demo|Demo|invented/i);
+      await page.keyboard.press('Escape');
+    }));
+});
+
+describe('the Compare view and the reputation', () => {
+  it('shows the reputation on the card, in the confirmation and in the column heads, and nothing is run', () =>
+    withDemo({}, async ({ page }) => {
+      // 1. The card in the terminal list.
+      const card = page.locator('[data-k^="rep-20261215-101500-a1b2c3-landing-kit"]');
+      assert.match(await card.innerText(), /Established/);
+      assert.match(await card.innerText(), /★ 1\.2k · updated 2 weeks ago · MIT/);
+      assert.match(await page.locator('[data-k^="rep-20261215-101500-a1b2c3-clean-ui"]').innerText(), /Emerging\s+★ 47 · updated 3 months ago · Apache-2\.0/);
+      // 2. The confirmation dialog.
+      await page.click('[data-k="offer-compare-20261215-101500-a1b2c3"]');
+      const dialog = page.locator('#compare-dialog[open]');
+      await dialog.waitFor();
+      const text = await dialog.innerText();
+      assert.match(text, /landing-kit[\s\S]*Established[\s\S]*★ 1\.2k/);
+      assert.match(text, /clean-ui[\s\S]*Emerging/);
+      assert.match(text, /Only repositories rated Emerging or better are offered\./);
+      assert.match(text, /tiny-pricing: Unknown, ★ 3 \(below Emerging\)/);
+      assert.match(text, /1234 stars|1\.2k stars|pushed 2 weeks ago/);
+      await page.click('[data-k="confirm-cancel"]');
+      await page.waitForSelector('#compare-dialog:not([open])', { state: 'attached' });
+      // 3. The head of each column of a finished comparison.
+      await page.click('#compare-btn');
+      await page.waitForSelector('.col');
+      const heads = await page.locator('.col-head .rep').allInnerTexts();
+      assert.ok(heads.length >= 2, `a reputation in each option's head: ${heads.join(' | ')}`);
+      assert.ok(heads.every((h) => /Official|Established|Emerging|Unknown|Stale/.test(h)));
+      assert.equal(await page.locator('.col-head .rep').count(), (await page.locator('.col').count()) - 1, 'Claude alone has none');
+    }));
+
+  it('the trust label is a word, readable to a screen reader, and the colours are distinct', () =>
+    withDemo({}, async ({ page }) => {
+      const label = await page.locator('[data-k^="rep-20261215-101500-a1b2c3-landing-kit"]').getAttribute('aria-label');
+      assert.match(label ?? '', /^Reputation: ★ 1\.2k · updated 2 weeks ago · MIT · Established/);
+      await page.click('#compare-btn');
+      await page.waitForSelector('.col');
+      const colors = await page.$$eval('.trust', (nodes) => nodes.map((n) => `${n.textContent}=${getComputedStyle(n).color}`));
+      const byWord = new Map(colors.map((c) => c.split('=') as [string, string]));
+      assert.ok(byWord.size >= 3);
+      assert.notEqual(byWord.get('Official'), byWord.get('Stale'));
+    }));
+
+  it('in Spanish: Consolidado, actualizado hace 2 semanas', () =>
+    withDemo({ locale: 'es-MX' }, async ({ page }) => {
+      await page.selectOption('#lang', 'es');
+      const text = await page.locator('[data-k^="rep-20261215-101500-a1b2c3-landing-kit"]').innerText();
+      assert.match(text, /Consolidado/);
+      assert.match(text, /★ 1\.2k · actualizado hace 2 semanas · MIT/);
+      await page.click('[data-k="offer-compare-20261215-101500-a1b2c3"]');
+      assert.match(await page.locator('#compare-dialog[open]').innerText(), /Solo se ofrecen repositorios con nivel Emergente o mejor\./);
+    }));
+
+  it('"Run and spend" in the demo only pretends: it needs the confirmation and runs nothing real', () =>
+    withDemo({}, async ({ page }) => {
+      await page.click('[data-k="offer-compare-20261215-101500-a1b2c3"]');
+      await page.waitForSelector('#compare-dialog[open]');
+      assert.match(await page.locator('#compare-dialog .warn').innerText(), /runs code written by other people on this computer/);
+      await page.click('[data-k="confirm-run"]');
+      await page.waitForSelector('#compare-dialog:not([open])', { state: 'attached' });
+      assert.match(await page.locator('body').innerText(), /Comparing|tries/);
+    }));
+});
+
+describe('phone and dark mode', () => {
+  it('on a 390 px phone nothing sticks out, and the columns can be swiped', () =>
+    withDemo({ width: 390, height: 844 }, async ({ page }) => {
+      assert.ok(!(await overflowsSideways(page)), 'the list does not overflow');
+      await page.click('#compare-btn');
+      await page.waitForSelector('.col');
+      assert.ok(!(await overflowsSideways(page)), 'Compare does not overflow');
+      assert.equal(await page.locator('.col-nav').first().isVisible(), true, 'previous/next buttons are shown on a phone');
+      const reps = page.locator('.col-head .rep');
+      assert.ok((await reps.count()) >= 2);
+      const box = await reps.first().boundingBox();
+      assert.ok(box !== null && box.width <= 390, 'the reputation fits in the column');
+    }));
+
+  it('in dark mode the pills keep their words and enough contrast', () =>
+    withDemo({ dark: true }, async ({ page }) => {
+      await page.click('#compare-btn');
+      await page.waitForSelector('.col');
+      const ratios = await page.$$eval('.trust', (nodes) => {
+        const parse = (css: string): number[] => (/\d+(\.\d+)?/g.exec(css) === null ? [] : (css.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number));
+        const lum = ([r = 0, g = 0, b = 0]: number[]): number => {
+          const f = (v: number): number => {
+            const s = v / 255;
+            return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+          };
+          return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+        };
+        return nodes.map((n) => {
+          const style = getComputedStyle(n);
+          let bg = style.backgroundColor;
+          if (/rgba\(.*, 0\)$/.test(bg) || bg === 'transparent') bg = getComputedStyle(n.parentElement ?? document.body).backgroundColor;
+          const [a, b] = [lum(parse(style.color)), lum(parse(bg))];
+          return { word: n.textContent, ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
+        });
+      });
+      assert.ok(ratios.length >= 3);
+      for (const { word, ratio } of ratios) assert.ok(ratio >= 4.5, `${word}: contrast ${ratio.toFixed(2)}`);
+    }));
+});

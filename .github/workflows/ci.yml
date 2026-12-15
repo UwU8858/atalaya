@@ -3,32 +3,59 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
 
 permissions:
   contents: read
 
+# Actions are pinned by commit (the comment says which release); Dependabot keeps them current.
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    name: verify (${{ matrix.os }}, node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The lowest Node 24 we promise (package.json "engines"), then the newest, then macOS.
+          - { os: ubuntu-latest, node: '24.11.0', browser: false, secrets: false }
+          - { os: ubuntu-latest, node: '24', browser: true, secrets: true }
+          - { os: macos-latest, node: '24', browser: true, secrets: false }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version-file: .node-version
+          node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci --ignore-scripts
       - name: Types
         run: npm run typecheck
       - name: Lint
         run: npm run lint
-      - name: Tests
-        run: npm test
+      - name: Tests, with a minimum of coverage
+        run: npm run test:coverage
       - name: Personal data scan
         run: npm run scan
+      - name: Browser (Playwright, Chromium)
+        if: matrix.browser
+        run: |
+          npx playwright-core install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium
+          npm run test:browser
+      - name: The package runs from node_modules
+        run: npm run check:pack
       - name: Secret scan (gitleaks)
-        uses: gitleaks/gitleaks-action@v2
+        if: matrix.secrets
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Keep the screenshots of a failed browser test
+        if: failure() && matrix.browser
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-test-output-${{ matrix.os }}
+          path: test-results/
+          if-no-files-found: ignore

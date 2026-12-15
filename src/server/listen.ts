@@ -196,6 +196,9 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
     await channel?.start();
     await app.listen({ host: BIND_ADDRESS, port: config.port });
   } catch (cause) {
+    // Nothing started, so nothing may be left behind: not the channel, not the demo's folder.
+    demoCompare?.close();
+    service.close();
     await channel?.close();
     await app.close();
     throw cause;

@@ -1,6 +1,6 @@
 {
   "name": "atalaya-cc",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "A local, open source dashboard to watch and answer your Claude Code terminals. Not an official Anthropic product.",
   "license": "Apache-2.0",
   "author": "Santiago Guardado Cabral",
@@ -22,8 +22,8 @@
     "SECURITY.md"
   ],
   "engines": {
-    "node": ">=24.20.0 <25",
-    "npm": ">=11.19.0"
+    "node": ">=24",
+    "npm": ">=10"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.plugin.json",
@@ -33,9 +33,11 @@
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint --max-warnings 0 .",
     "test": "node scripts/run-tests.mjs",
+    "test:browser": "node scripts/run-tests.mjs --browser",
+    "test:coverage": "node scripts/run-tests.mjs --coverage",
     "scan": "node scripts/scan-personal.mjs",
     "scan:secrets": "node scripts/scan-secrets.mjs",
-    "verify": "npm run typecheck && npm run lint && npm test && npm run scan && npm run scan:secrets",
+    "verify": "npm run typecheck && npm run lint && npm run test:coverage && npm run scan && npm run scan:secrets",
     "start": "node bin/atalaya.js"
   },
   "dependencies": {
@@ -46,6 +48,7 @@
     "@eslint/js": "10.0.1",
     "@types/node": "24.19.2",
     "eslint": "10.15.0",
+    "playwright-core": "1.64.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.2"
   },
@@ -53,5 +56,21 @@
     "@typescript-eslint/typescript-estree": {
       "minimatch": "11.0.8"
     }
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/UwU8858/atalaya.git"
+  },
+  "homepage": "https://github.com/UwU8858/atalaya#readme",
+  "bugs": {
+    "url": "https://github.com/UwU8858/atalaya/issues"
+  },
+  "keywords": [
+    "claude-code",
+    "dashboard",
+    "terminals",
+    "local-first",
+    "agents",
+    "hooks"
+  ]
 }
