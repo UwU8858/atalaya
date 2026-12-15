@@ -54,7 +54,12 @@ const SECRET_RULES = [
 ];
 
 /** Files that are never scanned. */
-const SKIP_FILES = new Set(['scripts/scan-personal.mjs', 'test/scan-personal.test.ts']);
+// test/hooks-incomplete-approval.test.ts holds a fake private-key header on purpose: it is the attack the test replays.
+const SKIP_FILES = new Set([
+  'scripts/scan-personal.mjs',
+  'test/scan-personal.test.ts',
+  'test/hooks-incomplete-approval.test.ts',
+]);
 /** Generated files: only paths, e-mails and secrets are checked (their hashes can look like words). */
 const GENERATED_FILES = new Set(['package-lock.json']);
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'coverage']);
