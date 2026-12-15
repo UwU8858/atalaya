@@ -24,10 +24,52 @@ What Atalaya is built to resist:
 - **Text that tries to make you approve something you cannot see.** Everything shown from a terminal is cleaned of
   control and invisible characters, and secrets are masked. When anything was masked or cut, the page does **not** offer
   "Allow" (you can still deny); it says to answer in the terminal.
+- **Other people's code and pages (the Compare view).** A comparison runs a skill or plugin that somebody else wrote and
+  stores what it produced: diffs, and web pages. Defences are listed in "The Compare view" below.
 - **Guessing the start key.** It is 32 random bytes, works once, and only wrong attempts are limited (10 a minute), so
   spending the limit never locks the right key out.
 
 What Atalaya does **not** try to resist (see the next section): anything that already runs as you.
+
+## The Compare view and the one action that spends money
+
+The Compare view reads the files of the [critical-thinking](https://github.com/UwU8858/critical-thinking-claude) plugin
+(`offers.jsonl`, `progress.json`, `results.json`, the diffs and the pages), by default in `~/.critical-thinking` (or
+`$CT_JOURNAL_DIR`). Those files are **data from a program we do not control**, and the pages are **made by code that Claude
+ran from somebody else's repository**. So:
+
+- **The only action that spends money** is `POST /api/compare/<id>/run`. It goes through every check of any change (exact
+  `Origin`, `Sec-Fetch-Site`, JSON, session cookie, CSRF token, a rate limit) and its body must be `{"confirm": true}`. The page
+  only sends it from a confirmation dialog that shows the estimated cost, who is tried, the scan risk of each and the warning
+  that code written by other people will run on this computer. The server runs exactly
+  `python3 <ct-dir>/scripts/offer.py run <id> --yes`, with an argument list and no shell, the id checked against
+  `^\d{8}-\d{6}-[0-9a-f]{6}$` and against the offers that exist and wait for a yes, **one run at a time** (a second request is
+  a 409), a deadline of 30 minutes after which the whole process group is killed, and the same allow-listed environment as the
+  rest of Atalaya (plus `CT_JOURNAL_DIR`, and `CT_CLAUDE_BIN` only if you set it). `<ct-dir>` is `--ct-dir`, else the plugin Claude
+  Code installed; if there is none, nothing runs and the card explains how to install it. With `--view-only` it is off.
+  `POST /api/compare/<id>/dismiss` runs `offer.py dismiss <id>` (it writes one line to the plugin's log, no money).
+- **Atalaya never installs anything.** "Adopt" only shows lines to copy.
+- **Every path that comes from those files** (`results_path`, `progress_path`, `diff_path`, an artifact path) is resolved with
+  `realpath`, and refused if it is absolute, starts with `~`, has `..`, a backslash or any character outside letters, digits and
+  `. _ ~ - /`, passes through a symbolic link (every component is checked with `lstat`) or ends up outside the data folder or,
+  for a file of a run, outside that run's results folder. Only files under `artifacts/` with an allow-listed extension (html,
+  css, svg, png, jpg, webp, gif) and at most 1 MB are ever served; `results.json`, diffs and trials are not.
+- **The pages are served like everything else**: `GET /api/compare/<id>/file/<path>` needs the session cookie and the CSRF
+  token. A frame cannot set a header, so for this one route the token may travel in the `csrf` query parameter (as for the event
+  stream); nothing is public. It answers with `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN` and its own CSP,
+  `default-src 'none'; style-src 'unsafe-inline' 'self'; img-src 'self' data:; sandbox`. The page puts each one in an
+  `<iframe sandbox="">`: no scripts, no forms, no top navigation, no access to the Atalaya page, and an opaque origin, so
+  it sends no cookie and cannot ask the Atalaya API for anything. Nothing it contains can load from the internet (the CSP).
+  A linked stylesheet or picture next to the page is pasted into it by the server (only plain relative links to other
+  artifacts of the same run), because a sandboxed frame could not fetch it.
+- **Everything shown is text.** Diffs, names, tasks and errors are cleaned (control and invisible characters removed, secrets
+  masked, length capped) and set with `textContent`, never as HTML.
+- **A file of a newer `schema_version`** than Atalaya knows (1) is refused and reported, a broken one is skipped.
+
+What is **not** defended: the code of a candidate really runs, with your user's rights, inside a temporary copy of a test
+project (that is what the plugin does, after its own safety scan, which is not a guarantee). The estimate is a guess and the
+real cost can be higher; the plugin sets a budget of twice the estimate and refuses to start above it. Run comparisons only for
+repositories you would be willing to try.
 
 ## Accepted risks
 

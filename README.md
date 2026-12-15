@@ -24,6 +24,34 @@ A complete README comes with the first release.
 
 These screenshots come from the `--demo` mode: everything you see in them is invented.
 
+## Compare: is that repository worth it?
+
+![Compare, in the demo: a scoreboard on top, and Claude alone against one option under a slider](docs/images/atalaya-compare.png)
+
+If you use the [critical-thinking](https://github.com/UwU8858/critical-thinking-claude) plugin (0.3.0 or newer), it offers to
+test a repository or skill it found against plain Claude. Atalaya shows that offer and the result:
+
+- **A badge on the Compare button and a card** in the list: "Found a repository for this. See the difference? ≈ $4.20", with
+  **Compare** and **Dismiss**.
+- **Compare asks first.** A dialog shows the estimated cost, who will be tried and the safety-scan risk of each, and warns that
+  code written by other people will run on this computer. Only its button starts anything.
+  **This is the only thing in Atalaya that spends money.** It runs `python3 <plugin>/scripts/offer.py run <id> --yes` (no
+  shell, one at a time, with a time limit) and follows `progress.json` live.
+- **The result**: a scoreboard on top (tries that worked, time, cost, verdict in plain words, safety scan), and below it
+  Claude alone as the "before" and each option as an "after" tab. For a design task you drag a slider over the two pages
+  (arrow keys work too); for a code task you see the two diffs side by side and a table of tests. A selector moves between
+  tries ("try 2 of 5").
+- **Adopt** shows the lines to install it, to copy. **Atalaya never installs anything.**
+
+```sh
+npm start -- --ct-dir /path/to/critical-thinking-claude   # default: the plugin installed in ~/.claude/plugins
+```
+
+The data is read from `$CT_JOURNAL_DIR` or `~/.critical-thinking`. Without the plugin the card says how to install it.
+The pages the candidates made are shown in a frame with no scripts and no access to Atalaya: see "The Compare view" in
+[SECURITY.md](SECURITY.md). In `--demo` there is one offer waiting and two finished comparisons, all invented; "running"
+the demo offer only pretends (it spends nothing and starts nothing).
+
 ## Try the demo
 
 ```sh
