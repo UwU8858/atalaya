@@ -78,9 +78,13 @@ export class Claude {
     return result;
   }
 
-  /** `claude agents --json --all`: one call also brings the finished background sessions (same cost). */
-  agents(): Promise<ProcessResult | null> {
-    return this.#run(['agents', '--json', '--all'], AGENTS_TIMEOUT_MS, AGENTS_MAX_BYTES);
+  /**
+   * `claude agents --json --all`: one call also brings the finished background sessions (same cost).
+   * With `under`, only the sessions started under that folder (`--cwd`).
+   */
+  agents(under?: string): Promise<ProcessResult | null> {
+    const args = ['agents', '--json', '--all', ...(under === undefined ? [] : ['--cwd', under])];
+    return this.#run(args, AGENTS_TIMEOUT_MS, AGENTS_MAX_BYTES);
   }
 
   async version(): Promise<string | null> {
