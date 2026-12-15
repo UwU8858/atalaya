@@ -29,3 +29,7 @@ export const HOOK_WAITS = Object.freeze({
   /** A saved answer that nobody collected expires after 10 minutes. */
   answerExpiresMs: 10 * 60_000,
 });
+
+/** The most one comparison run may spend (USD), unless --compare-budget-per-run says otherwise. */
+export const DEFAULT_BUDGET_PER_RUN = 0.25;
+export const MAX_BUDGET_PER_RUN = 50;

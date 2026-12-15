@@ -152,8 +152,8 @@ describe('event stream', () => {
 
 describe('command line', () => {
   it('parses --port, --demo, --no-open', () => {
-    assert.deepEqual(parseArgs(['--port', '5000', '--demo', '--no-open']), { port: 5000, demo: true, onlyUnder: null, folders: [], viewOnly: false, ctDir: null, open: false, help: false, version: false });
-    assert.deepEqual(parseArgs(['--port=0']), { port: 0, demo: false, onlyUnder: null, folders: [], viewOnly: false, ctDir: null, open: true, help: false, version: false });
+    assert.deepEqual(parseArgs(['--port', '5000', '--demo', '--no-open']), { port: 5000, demo: true, onlyUnder: null, folders: [], viewOnly: false, ctDir: null, budgetPerRun: 0.25, open: false, help: false, version: false });
+    assert.deepEqual(parseArgs(['--port=0']), { port: 0, demo: false, onlyUnder: null, folders: [], viewOnly: false, ctDir: null, budgetPerRun: 0.25, open: true, help: false, version: false });
   });
 
   it('parses --folder (repeatable, absolute) and --view-only', () => {

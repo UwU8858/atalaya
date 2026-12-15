@@ -5,7 +5,8 @@ import type { FastifyInstance } from 'fastify';
 import { AllowedFolders } from '../actions/folders.ts';
 import { TerminalOpener } from '../actions/open.ts';
 import { createDemoCompare, type DemoCompare } from '../compare/demo.ts';
-import { EXPECTED_MARKETPLACE, findPlugin, refusedPlugins } from '../compare/plugin.ts';
+import { DEFAULT_BUDGET_PER_RUN } from '../shared/constants.ts';
+import { acceptsBudget, EXPECTED_MARKETPLACE, findPlugin, refusedPlugins } from '../compare/plugin.ts';
 import { CompareService, pluginActions, type PluginActions } from '../compare/service.ts';
 import { HookChannel } from '../hooks/channel.ts';
 import { WaitService } from '../hooks/service.ts';
@@ -57,6 +58,8 @@ export interface StartOptions {
     readonly claudeBin?: string;
     readonly timeoutMs?: number;
     readonly pollMs?: number;
+    /** The most one run may spend, in USD (default 0.25). Only passed when the plugin accepts it. */
+    readonly budgetPerRun?: number;
     /** Tests: replace what runs the plugin. */
     readonly actions?: PluginActions | null;
   };
@@ -129,6 +132,9 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
       );
     }
   }
+  const wantedBudget = options.compare?.budgetPerRun ?? DEFAULT_BUDGET_PER_RUN;
+  // An older plugin (before 0.3.1) does not take the cap: it runs without it and the page says so.
+  const budgetPerRun = ctDir !== null && !acceptsBudget(ctDir) ? null : wantedBudget;
   const actions =
     options.compare?.actions !== undefined
       ? options.compare.actions
@@ -138,6 +144,7 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
           : pluginActions({
               ctDir,
               dataDir: compareDataDir,
+              budgetPerRun,
               ...(options.compare?.claudeBin === undefined ? {} : { claudeBin: options.compare.claudeBin }),
               ...(options.compare?.timeoutMs === undefined ? {} : { timeoutMs: options.compare.timeoutMs }),
             })));
@@ -148,6 +155,7 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
     publish: (summary) => {
       hub.publish('compare', summary);
     },
+    budgetPerRun,
     ...(options.compare?.pollMs === undefined ? {} : { pollMs: options.compare.pollMs }),
   });
   const history = new StateHistory(now);

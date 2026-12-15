@@ -33,7 +33,7 @@ const EXIT_REASONS: Readonly<Record<number, string>> = {
   6: 'The claude program was not found.',
 };
 
-export function pluginActions(options: { ctDir: string; dataDir: string; timeoutMs?: number; claudeBin?: string }): PluginActions {
+export function pluginActions(options: { ctDir: string; dataDir: string; timeoutMs?: number; claudeBin?: string; budgetPerRun?: number | null }): PluginActions {
   const script = path.join(options.ctDir, 'scripts', 'offer.py');
   const call = async (args: readonly string[], timeoutMs: number): Promise<ExecResult> => {
     const python = resolveExecutable('python3');
@@ -47,7 +47,7 @@ export function pluginActions(options: { ctDir: string; dataDir: string; timeout
     return { ok: false, error: EXIT_REASONS[result.code ?? -1] ?? sanitize(result.stderr.split('\n').filter(Boolean).pop(), 200, true) ?? 'The plugin stopped with an error.' };
   };
   return {
-    run: (id) => call(['run', id, '--yes'], options.timeoutMs ?? COMPARE_TIMEOUT_MS),
+    run: (id) => call(['run', id, '--yes', ...(options.budgetPerRun === undefined || options.budgetPerRun === null ? [] : ['--budget-per-run', String(options.budgetPerRun)])], options.timeoutMs ?? COMPARE_TIMEOUT_MS),
     dismiss: (id) => call(['dismiss', id], DISMISS_TIMEOUT_MS),
   };
 }
@@ -66,6 +66,8 @@ export interface ServiceOptions {
   readonly writable: boolean;
   readonly publish: (summary: CompareSummary) => void;
   readonly pollMs?: number;
+  /** What the page tells the person each run is capped at; null when the plugin cannot take a cap. */
+  readonly budgetPerRun?: number | null;
 }
 
 export class CompareService {
@@ -113,6 +115,7 @@ export class CompareService {
       offers,
       problem: this.#cache.problem,
       lastError: this.#lastError,
+      budgetPerRun: this.#options.budgetPerRun ?? null,
     };
   }
 

@@ -76,6 +76,8 @@ export interface CompareSummary {
   /** Something in the plugin's files could not be used. */
   readonly problem: 'newer_schema' | 'broken' | null;
   readonly lastError: { readonly offerId: string; readonly message: string } | null;
+  /** The most one run may spend (USD), passed to the plugin as --budget-per-run; null when the installed plugin is too old to take it. */
+  readonly budgetPerRun: number | null;
 }
 
 export type Verdict = 'baseline' | 'clear_improvement' | 'worse' | 'insufficient' | 'blocked' | 'no_runs';
@@ -137,7 +139,7 @@ export interface ResultView {
   readonly verify: string;
   /** Baseline first, then the other options best first. */
   readonly arms: readonly ArmView[];
-  readonly recommendation: { readonly action: 'install' | 'optional' | 'none'; readonly candidate: string | null } | null;
+  readonly recommendation: { readonly action: 'install' | 'optional' | 'none'; readonly candidate: string | null; /** The plugin's own sentence, e.g. "do not install anything for this task". */ readonly text: string | null } | null;
   readonly totalCostUsd: number;
   readonly totalDurationS: number;
 }

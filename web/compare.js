@@ -4,13 +4,13 @@
 //  - Pages other people's code produced are shown in <iframe sandbox="">: no scripts, no forms, no access to this page.
 //  - The only thing here that spends money is the "run" button of the confirmation dialog.
 import { CMP } from './compare-text.js';
+import { highlight, money, sorted, takeaway } from './compare-logic.js';
 
 const MAX_DIFF_LINES = 1500;
 
 export function createCompare(host) {
   const { el, $ } = host;
   const L = () => CMP[host.lang()];
-  const money = (n) => `$${n.toFixed(2)}`;
   const secs = (n) => (n === null ? '–' : host.span(n * 1000));
 
   let summary = { pluginFound: true, canRun: true, busyId: null, offers: [], problem: null, lastError: null };
@@ -119,6 +119,7 @@ export function createCompare(host) {
         el('b', { class: 'estimate-v', text: offer.estimateUsd === null ? '?' : t.cost(offer.estimateUsd) }),
       ),
       el('p', { class: 'note', text: t.confirmRuns(offer.estimateRuns ?? '?', offer.model || '?', offer.repetitions) }),
+      el('p', { class: 'note', k: 'confirm-budget', text: summary.budgetPerRun === null ? t.confirmNoCap : t.confirmCap(money(summary.budgetPerRun)) }),
       el('h3', { class: 'sec-title', text: t.confirmTried }),
       el(
         'ul',
@@ -129,7 +130,7 @@ export function createCompare(host) {
             'li',
             {},
             el('span', { class: `arm arm-${Math.min(i + 1, 3)}`, text: c.name }),
-            el('span', { class: 'muted', text: `${t[c.kind]}${c.source ? `, ${c.source}` : ''}` }),
+            el('span', { class: 'muted', text: [t[c.kind], c.source].filter((part) => typeof part === 'string' && part !== '').join(', ') }),
             el('span', { class: `risk risk-${c.risk}`, text: riskText(c.risk) }),
           ),
         ),
@@ -253,14 +254,6 @@ export function createCompare(host) {
     return `${d >= 0 ? '+' : '−'}${money(Math.abs(d))} ${t.dCost.toLowerCase()}`;
   }
 
-  function sorted(result) {
-    return [...result.arms].sort((a, b) => {
-      const ra = a.attempts.length === 0 ? -1 : a.successes / a.attempts.length;
-      const rb = b.attempts.length === 0 ? -1 : b.successes / b.attempts.length;
-      return rb - ra || (a.meanCostUsd ?? 99) - (b.meanCostUsd ?? 99) || (a.kind === 'baseline' ? 1 : -1);
-    });
-  }
-
   function armClass(result, name) {
     const i = result.arms.findIndex((a) => a.name === name);
     return `arm-${Math.max(0, Math.min(i, 3))}`;
@@ -270,7 +263,6 @@ export function createCompare(host) {
 
   // The address carries only the read-only token of this offer (it works on the artifact route and nowhere else).
   const frameSrc = (art, token) => `${art.url}?csrf=${encodeURIComponent(token ?? '')}`;
-  const rate = (a) => (a.attempts.length === 0 ? null : a.successes / a.attempts.length);
   const pct = (value, base) => Math.round(Math.abs((value - base) / base) * 100);
 
   // The page a try produced, shown at a fixed desktop width and scaled to fit its column.
@@ -336,26 +328,7 @@ export function createCompare(host) {
     return el('span', { class: `d ${d > 0 ? 'dn' : 'up'}`, text: `${d > 0 ? '+' : '−'}${p} % ${d > 0 ? words.up : words.down}` });
   }
 
-  // The best option, if it has anything to show: the first of the ranking that has tries.
-  function bestArm(result) {
-    const first = sorted(result).find((a) => a.attempts.length > 0);
-    return first !== undefined && first.verdict !== 'worse' && first.verdict !== 'blocked' ? first : undefined;
-  }
-
-  function takeaway(result) {
-    const t = L();
-    const design = result.taskKind === 'design';
-    const base = result.arms.find((a) => a.kind === 'baseline');
-    const best = sorted(result).find((a) => a.kind !== 'baseline' && a.attempts.length > 0);
-    const baseRate = base === undefined ? null : rate(base);
-    if (best === undefined || baseRate === null || rate(best) < baseRate || best.verdict === 'worse') return [t.takeNone, t.takeLook(design)];
-    const n = best.attempts.length;
-    const costP = best.meanCostUsd !== null && base?.meanCostUsd ? ((best.meanCostUsd - base.meanCostUsd) / base.meanCostUsd) * 100 : null;
-    const head = t.takeBest(best.name, best.successes, n, costP === null ? '' : t.takeCost(Math.round(costP)));
-    return [head, best.verdict === 'clear_improvement' ? t.why.clear_improvement(best.successes, base?.successes ?? 0, n) : t.takeUnproven(n, design)];
-  }
-
-  function column(result, arm, base, index, best) {
+  function column(result, arm, base, index, mark) {
     const t = L();
     const isBase = arm.kind === 'baseline';
     const name = isBase ? t.claudeAlone : arm.name;
@@ -369,7 +342,7 @@ export function createCompare(host) {
       { class: 'col-head', 'data-row': 'head' },
       el('h3', { id, class: `arm ${armClass(result, arm.name)}`, text: name }),
       el('span', { class: 'src', text: isBase ? t.nothingInstalled : t[arm.kind] }),
-      best === arm ? el('span', { class: 'best-tag', text: t.bestHere }) : null,
+      mark?.arm === arm ? el('span', { class: mark.kind === 'best' ? 'best-tag' : 'best-tag soft', text: mark.kind === 'best' ? t.bestHere : t.mostPasses }) : null,
     );
     const made =
       result.taskKind === 'design'
@@ -384,7 +357,7 @@ export function createCompare(host) {
       : host.button(t.adopt, () => adoptSheet(arm, result), { class: 'btn prim', k: `adopt-${arm.name}`, disabled: arm.blocked, 'aria-label': t.adoptTitle(arm.name) });
     return el(
       'section',
-      { class: `col${best === arm ? ' best' : ''}`, 'aria-labelledby': id },
+      { class: `col${mark?.arm === arm && mark.kind === 'best' ? ' best' : ''}`, 'aria-labelledby': id },
       head,
       cell('made', t.colMade, ...made),
       cell('worked', t.colWorked, el('b', { text: t.workedOf(arm.successes, n) }), workedDelta),
@@ -439,8 +412,8 @@ export function createCompare(host) {
     const arms = [...(base ? [base] : []), ...sorted(result).filter((a) => a.kind !== 'baseline')];
     const total = maxTry(result);
     attempt = Math.max(1, Math.min(attempt, total));
-    const best = bestArm(result);
-    const [headline, detail] = takeaway(result);
+    const mark = highlight(result);
+    const [headline, detail, advice] = takeaway(result, t);
     const stepper = el(
       'div',
       { class: 'stepper' },
@@ -449,7 +422,7 @@ export function createCompare(host) {
       host.button('›', () => stepTry(1), { class: 'btn small', 'aria-label': t.nextTry, k: 'try-next', disabled: attempt >= total }),
     );
     const strip = el('div', { class: `cols${arms.length > 3 ? ' many' : ''}`, role: 'region', 'aria-label': t.colsLabel, tabindex: '0' });
-    const cols = arms.map((arm, i) => column(result, arm, base, i, best));
+    const cols = arms.map((arm, i) => column(result, arm, base, i, mark));
     strip.append(...cols);
     const prev = host.button('‹', () => {}, { class: 'btn small', 'aria-label': t.prevCol, k: 'col-prev' });
     const next = host.button('›', () => {}, { class: 'btn small', 'aria-label': t.nextCol, k: 'col-next' });
@@ -461,7 +434,7 @@ export function createCompare(host) {
     return el(
       'section',
       { class: `panel${arms.length > 3 ? ' many' : ''}`, 'aria-labelledby': 'cmp-take' },
-      el('div', { class: 'take' }, el('p', { id: 'cmp-take' }, el('b', { text: headline })), detail ? el('p', { text: detail }) : null, el('p', { class: 'muted small', text: result.taskKind === 'design' ? t.hintDesign(result.repetitions) : t.hintCode(result.repetitions) })),
+      el('div', { class: 'take' }, el('p', { id: 'cmp-take' }, el('b', { text: headline })), detail ? el('p', { text: detail }) : null, advice ? el('p', { class: 'advice', text: t.takeAdvice(advice) }) : null, el('p', { class: 'muted small', text: result.taskKind === 'design' ? t.hintDesign(result.repetitions) : t.hintCode(result.repetitions) })),
       el('div', { class: 'cols-bar' }, stepper, nav),
       strip,
     );

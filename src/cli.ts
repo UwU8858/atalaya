@@ -8,6 +8,7 @@ import { FolderConfigError } from './actions/folders.ts';
 import { openBrowser, type LaunchedBrowser } from './util/open-browser.ts';
 import { packageRoot } from './util/root.ts';
 import { DEFAULT_PORT, parsePort } from './server/config.ts';
+import { DEFAULT_BUDGET_PER_RUN, MAX_BUDGET_PER_RUN } from './shared/constants.ts';
 import { findPlugin } from './compare/plugin.ts';
 import { startServer } from './server/listen.ts';
 
@@ -18,6 +19,7 @@ interface CliOptions {
   readonly folders: readonly string[];
   readonly viewOnly: boolean;
   readonly ctDir: string | null;
+  readonly budgetPerRun: number;
   readonly open: boolean;
   readonly help: boolean;
   readonly version: boolean;
@@ -36,6 +38,9 @@ Usage: atalaya [options]
   --ct-dir <dir>
                The folder of the critical-thinking plugin, for the Compare view (default: the one installed
                in ~/.claude/plugins). Its data is read from $CT_JOURNAL_DIR or ~/.critical-thinking
+  --compare-budget-per-run <usd>
+               The most one comparison run may spend, passed to the plugin (default ${String(DEFAULT_BUDGET_PER_RUN)}).
+               Needs critical-thinking 0.3.1 or later; with an older plugin runs have no cap
   --view-only  Only watch: no answering and no opening of terminals
   --no-open    Print the link but do not open the browser
   --version    Print the version
@@ -49,6 +54,7 @@ export function parseArgs(argv: readonly string[]): CliOptions | { readonly erro
   const folders: string[] = [];
   let viewOnly = false;
   let ctDir: string | null = null;
+  let budgetPerRun: number = DEFAULT_BUDGET_PER_RUN;
   let open = true;
   let help = false;
   let version = false;
@@ -67,6 +73,12 @@ export function parseArgs(argv: readonly string[]): CliOptions | { readonly erro
       if (raw === undefined || raw === '' || !path.isAbsolute(raw)) return { error: `--ct-dir needs an absolute folder (got "${raw ?? ''}")` };
       ctDir = raw;
     }
+    else if (arg === '--compare-budget-per-run' || arg.startsWith('--compare-budget-per-run=')) {
+      const raw = arg === '--compare-budget-per-run' ? argv[++i] : arg.slice('--compare-budget-per-run='.length);
+      const value = raw !== undefined && /^\d+(?:\.\d+)?$/.test(raw) ? Number(raw) : Number.NaN;
+      if (!(value > 0 && value <= MAX_BUDGET_PER_RUN)) return { error: `--compare-budget-per-run needs an amount in dollars above 0 and up to ${String(MAX_BUDGET_PER_RUN)} (got "${raw ?? ''}")` };
+      budgetPerRun = value;
+    }
     else if (arg === '--help' || arg === '-h') help = true;
     else if (arg === '--version' || arg === '-v') version = true;
     else if (arg === '--only-under' || arg.startsWith('--only-under=')) {
@@ -80,7 +92,7 @@ export function parseArgs(argv: readonly string[]): CliOptions | { readonly erro
       port = parsed;
     } else return { error: `Unknown option: ${arg}` };
   }
-  return { port, demo, onlyUnder, folders, viewOnly, ctDir, open, help, version };
+  return { port, demo, onlyUnder, folders, viewOnly, ctDir, budgetPerRun, open, help, version };
 }
 
 function readVersion(): string {
@@ -125,6 +137,7 @@ export async function main(argv: readonly string[]): Promise<number> {
       folders: parsed.folders,
       compare: {
         ...(parsed.ctDir === null ? {} : { ctDir: parsed.ctDir }),
+        budgetPerRun: parsed.budgetPerRun,
         ...(dataDirFromEnv === undefined ? {} : { dataDir: dataDirFromEnv }),
         ...(process.env.CT_CLAUDE_BIN === undefined || process.env.CT_CLAUDE_BIN === '' ? {} : { claudeBin: process.env.CT_CLAUDE_BIN }),
       },

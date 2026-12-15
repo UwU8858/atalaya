@@ -5,7 +5,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { parseArgs } from '../src/cli.ts';
 import { createDemoCompare, DEMO_OFFER_ID } from '../src/compare/demo.ts';
-import { checkPluginDir, findPlugin } from '../src/compare/plugin.ts';
+import { acceptsBudget, checkPluginDir, findPlugin } from '../src/compare/plugin.ts';
 import { CompareService, pluginActions } from '../src/compare/service.ts';
 import { readOffers, readResult } from '../src/compare/store.ts';
 import { resolveExecutable } from '../src/util/process.ts';
@@ -63,7 +63,40 @@ describe('finding the plugin', () => {
   });
 });
 
+describe('the spending cap per run', () => {
+  it('--compare-budget-per-run is read by the command line: 0.25 by default, a positive amount, no more than 50', () => {
+    assert.equal((parseArgs([]) as { budgetPerRun: number }).budgetPerRun, 0.25);
+    assert.equal((parseArgs(['--compare-budget-per-run', '0.4']) as { budgetPerRun: number }).budgetPerRun, 0.4);
+    assert.equal((parseArgs(['--compare-budget-per-run=2']) as { budgetPerRun: number }).budgetPerRun, 2);
+    for (const bad of ['0', '-1', 'abc', '1e3', '51', '']) assert.ok('error' in parseArgs(['--compare-budget-per-run', bad]), bad);
+    assert.ok('error' in parseArgs(['--compare-budget-per-run']));
+  });
+  it('a plugin whose offer.py takes --budget-per-run is recognised; an older one is not', () => {
+    const old = stubPlugin().ctDir;
+    assert.equal(acceptsBudget(old), false);
+    const current = tempDir('plugin');
+    put(current, 'scripts/offer.py', `${STUB}# run.add_argument("--budget-per-run", type=float)\n`);
+    assert.equal(acceptsBudget(current), true);
+    assert.equal(acceptsBudget('/no/such/place'), false);
+  });
+  it('the summary carries the cap, or null for a plugin that cannot take it', () => {
+    const dataDir = tempDir('plugin-data');
+    const summary = (budgetPerRun?: number | null) => new CompareService({ dataDir, actions: null, writable: true, publish: () => undefined, ...(budgetPerRun === undefined ? {} : { budgetPerRun }) }).summary().budgetPerRun;
+    assert.equal(summary(0.25), 0.25);
+    assert.equal(summary(null), null);
+    assert.equal(summary(), null);
+  });
+});
+
 describe('running the plugin', { skip: !hasPython }, () => {
+  it('passes the cap to offer.py as --budget-per-run, and leaves it out for an older plugin', async () => {
+    const { ctDir, dataDir } = stubPlugin();
+    const id = '20261215-101500-a1b2c3';
+    assert.deepEqual(await pluginActions({ ctDir, dataDir, budgetPerRun: 0.25 }).run(id), { ok: true });
+    assert.deepEqual(called(dataDir).argv, ['run', id, '--yes', '--budget-per-run', '0.25']);
+    assert.deepEqual(await pluginActions({ ctDir, dataDir, budgetPerRun: null }).run(id), { ok: true });
+    assert.deepEqual(called(dataDir).argv, ['run', id, '--yes']);
+  });
   it('calls offer.py with an argument list, no shell, and a clean environment', async () => {
     const { ctDir, dataDir } = stubPlugin();
     const saved = process.env.ANTHROPIC_API_KEY;
@@ -114,16 +147,16 @@ describe('running the plugin', { skip: !hasPython }, () => {
 });
 
 describe('the demo data', () => {
-  it('has a waiting design offer and two finished comparisons, one of design and one of code, and runs on pretend', async () => {
+  it('has a waiting design offer and three finished comparisons (design, code, and a small one without a clear winner), and runs on pretend', async () => {
     const demo = createDemoCompare({ stepMs: 2 });
     try {
       const before = readOffers(demo.dataDir).offers;
-      assert.equal(before.length, 3);
+      assert.equal(before.length, 4);
       assert.equal(before.find((o) => o.id === DEMO_OFFER_ID)?.status, 'pending');
       const done = before.filter((o) => o.status === 'done');
       const kinds = done.map((o) => (readResult(demo.dataDir, o.id) as { taskKind: string }).taskKind).sort();
-      assert.deepEqual(kinds, ['code', 'design']);
-      const code = readResult(demo.dataDir, done.find((o) => o.taskKind === 'code')?.id ?? '');
+      assert.deepEqual(kinds, ['code', 'code', 'design']);
+      const code = readResult(demo.dataDir, done.find((o) => o.taskKind === 'code' && o.estimateUsd !== null && o.estimateUsd > 1)?.id ?? '');
       assert.ok(!('error' in code));
       assert.ok(code.arms.every((a) => a.attempts.every((t) => t.diff !== null && t.tests !== null)));
       assert.ok('error' in readResult(demo.dataDir, DEMO_OFFER_ID));
@@ -133,6 +166,20 @@ describe('the demo data', () => {
       assert.equal(design.taskKind, 'design');
       assert.ok(design.arms.every((a) => a.attempts.length === 5 && a.attempts.every((t) => t.entry !== null)));
       assert.equal(design.simulated, true);
+    } finally {
+      demo.close();
+    }
+  });
+  it('has a case of "Not enough evidence" with costs of a few thousandths of a dollar, and the plugin\u2019s advice', () => {
+    const demo = createDemoCompare({ stepMs: 2 });
+    try {
+      const small = readOffers(demo.dataDir).offers.find((o) => o.estimateUsd !== null && o.estimateUsd < 0.1);
+      assert.ok(small !== undefined);
+      const result = readResult(demo.dataDir, small.id);
+      assert.ok(!('error' in result));
+      assert.ok(result.arms.filter((a) => a.kind !== 'baseline').every((a) => a.verdict === 'insufficient'));
+      assert.ok(result.arms.every((a) => a.meanCostUsd !== null && a.meanCostUsd < 0.01 && a.attempts.length === 2));
+      assert.match(result.recommendation?.text ?? '', /do not install anything/);
     } finally {
       demo.close();
     }

@@ -176,3 +176,21 @@ describe('results.json', () => {
     assert.ok(!diff.includes('abcdefghijklmnopqrstuv'));
   });
 });
+
+describe('what the plugin leaves empty', () => {
+  it('a candidate with no source, or one that says "null" in words, shows no word "null" anywhere', () => {
+    const odd = offerRecord(ID, 'pending', { candidates: [{ name: 'a', kind: 'skill', source: null, url: null, risk: null, score: null, scan: null }, { name: 'b', kind: 'plugin', source: 'null', url: '', risk: 'none', score: 0 }] });
+    const { offers } = readOffers(makeData({ offers: [odd] }).dir);
+    const candidates = at(offers, 0).candidates;
+    assert.deepEqual(candidates.map((c) => [c.source, c.risk]), [['', 'none'], ['', 'none']]);
+    assert.doesNotMatch(JSON.stringify(candidates), /"(?:null|undefined)"/);
+  });
+  it('the plugin’s own recommendation sentence is kept (cleaned), or null when there is none', () => {
+    const withText = readResult(makeData({ results: resultDoc({ analysis: { comparisons: [], recommendation: { action: 'none', candidate: null, text: 'do not install anything for this task' } } }) }).dir, ID);
+    assert.ok(!('error' in withText));
+    assert.deepEqual(withText.recommendation, { action: 'none', candidate: null, text: 'do not install anything for this task' });
+    const without = readResult(makeData().dir, ID);
+    assert.ok(!('error' in without));
+    assert.equal(without.recommendation?.text, null);
+  });
+});

@@ -381,3 +381,32 @@ describe('the summary is pushed when the files change', () => {
     assert.equal(seen.length, 1);
   });
 });
+
+describe('the cap on spending reaches the page and the plugin', () => {
+  const plugin = (acceptsCap: boolean): string => {
+    const ctDir = tempDir('plugin');
+    put(ctDir, 'scripts/offer.py', `import json, os, sys\njson.dump(sys.argv[1:], open(os.path.join(os.environ['CT_JOURNAL_DIR'], 'argv.json'), 'w'))\n${acceptsCap ? '# --budget-per-run\\n' : ''}`);
+    return ctDir;
+  };
+  const summaryOf = async (acceptsCap: boolean, budgetPerRun?: number): Promise<{ budgetPerRun: number | null }> => {
+    const data = makeData({ offers: [offerRecord(ID2, 'pending')] });
+    const server = await startServer({
+      port: 0,
+      version: '0.0.0-test',
+      source: quietSource(),
+      home: tempDir('home'),
+      compare: { dataDir: data.dir, ctDir: plugin(acceptsCap), ...(budgetPerRun === undefined ? {} : { budgetPerRun }) },
+    });
+    open.push(server);
+    const auth = await login(server);
+    const reply = await raw({ port: server.port, path: '/api/compare', headers: { Host: `localhost:${String(server.port)}`, 'Sec-Fetch-Site': 'same-origin', Cookie: auth.cookie, 'X-Atalaya-CSRF': auth.csrf } });
+    return JSON.parse(reply.text) as { budgetPerRun: number | null };
+  };
+  it('0.25 by default and the configured amount when the plugin accepts it', async () => {
+    assert.equal((await summaryOf(true)).budgetPerRun, 0.25);
+    assert.equal((await summaryOf(true, 0.6)).budgetPerRun, 0.6);
+  });
+  it('null for an older plugin, so the dialog says that runs have no cap', async () => {
+    assert.equal((await summaryOf(false)).budgetPerRun, null);
+  });
+});

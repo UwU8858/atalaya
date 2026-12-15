@@ -47,6 +47,11 @@ export type ReadProblem = 'newer_schema' | 'broken';
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const num = (x: unknown): number | null => (typeof x === 'number' && Number.isFinite(x) ? x : null);
 const text = (x: unknown, max: number): string => sanitize(x, max, true) ?? '';
+/** Text from a file that may say "null" or "undefined" in words when it has nothing: that is no data. */
+const detail = (x: unknown, max: number): string => {
+  const t = text(x, max);
+  return /^(?:null|undefined|none|n\/a)$/i.test(t) ? '' : t;
+};
 
 function readBounded(file: string, maxBytes: number): string | null {
   return readWholeSafe(file, maxBytes)?.toString('utf8') ?? null;
@@ -110,7 +115,7 @@ function candidateOf(value: unknown): CandidateView | null {
   const name = text(value.name, 80);
   if (name === '') return null;
   const kind = value.kind === 'plugin' ? 'plugin' : 'skill';
-  const source = text(value.source, 80);
+  const source = detail(value.source, 80);
   const url = plainGithubUrl(value.url);
   return { name, kind, source, url, risk: text(value.risk, 12) || 'none', score: num(value.score) ?? 0, adopt: adoptLines(kind, name, source, url) };
 }
@@ -358,7 +363,7 @@ export function readResult(dataDir: string, offerId: string): ResultView | Compa
     simulated: doc.simulated === true,
     verify: text(doc.verify, 200),
     arms,
-    recommendation: rec === null ? null : { action: action === 'install' || action === 'optional' ? action : 'none', candidate: typeof rec.candidate === 'string' ? text(rec.candidate, 80) : null },
+    recommendation: rec === null ? null : { action: action === 'install' || action === 'optional' ? action : 'none', candidate: typeof rec.candidate === 'string' ? text(rec.candidate, 80) : null, text: text(rec.text, 400) || null },
     totalCostUsd: all.reduce((sum, a) => sum + (a.costUsd ?? 0), 0),
     totalDurationS: all.reduce((sum, a) => sum + (a.durationS ?? 0), 0),
   };

@@ -2,7 +2,7 @@
 // holds `scripts/offer.py`. It comes from `--ct-dir`, or from the plugins Claude Code installed.
 import { realpathSync, statSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { readWholeSafe } from './safe-path.ts';
+import { readBoundedSafe, readWholeSafe } from './safe-path.ts';
 
 const PLUGIN_NAME = 'critical-thinking';
 
@@ -14,6 +14,12 @@ export function checkPluginDir(dir: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** Does this plugin's offer.py take --budget-per-run (critical-thinking 0.3.1 and later)? Older ones are run without a cap. */
+export function acceptsBudget(ctDir: string): boolean {
+  const read = readBoundedSafe(path.join(ctDir, 'scripts', 'offer.py'), 256 * 1024);
+  return read !== null && read.bytes.toString('utf8').includes('--budget-per-run');
 }
 
 /** Marketplace of the repository UwU8858/critical-thinking-claude (its marketplace.json names it so). Any other is refused. */

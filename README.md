@@ -37,7 +37,7 @@ test a repository or skill it found against plain Claude. Atalaya shows that off
   code written by other people will run on this computer. Only its button starts anything.
   **This is the only thing in Atalaya that spends money.** It runs `python3 <plugin>/scripts/offer.py run <id> --yes` (no
   shell, one at a time, with a time limit) and follows `progress.json` live.
-- **The result**: one column per option (Claude alone first, the best one marked "Best here"), with the rows lined up so you
+- **The result**: one column per option (Claude alone first, "Best here" only on a clear improvement, otherwise "Most passes" or nothing), with the rows lined up so you
   read from side to side: what it made (for a design task the page itself, for a code task the diff and a table of tests),
   how many tries worked, time and cost per try against Claude alone ("+23 % slower"), a verdict in plain words, the safety
   scan and the Adopt button. A sentence on top says honestly what the numbers can and cannot prove. A selector moves every
@@ -46,11 +46,15 @@ test a repository or skill it found against plain Claude. Atalaya shows that off
 
 ```sh
 npm start -- --ct-dir /path/to/critical-thinking-claude   # default: the plugin installed in ~/.claude/plugins
+npm start -- --compare-budget-per-run 0.5                  # each run stops at $0.50 (default 0.25)
 ```
+
+The cap is shown in the confirmation ("Each run stops at $0.25") and passed to the plugin as `--budget-per-run`, which
+needs critical-thinking 0.3.1 or later. With an older plugin runs still work, without a cap, and the dialog says so.
 
 The data is read from `$CT_JOURNAL_DIR` or `~/.critical-thinking`. Without the plugin the card says how to install it.
 The pages the candidates made are shown in a frame with no scripts and no access to Atalaya: see "The Compare view" in
-[SECURITY.md](SECURITY.md). In `--demo` there is one offer waiting and two finished comparisons, all invented; "running"
+[SECURITY.md](SECURITY.md). In `--demo` there is one offer waiting and three finished comparisons (one of them small, with "Not enough evidence" and costs of a few thousandths of a dollar), all invented; "running"
 the demo offer only pretends (it spends nothing and starts nothing).
 
 ## Try the demo

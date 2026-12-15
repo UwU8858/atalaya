@@ -1,5 +1,5 @@
 // Words of the Compare view, English and Spanish. Same rule as app.js: text only, no HTML.
-const usd = (n) => `$${n.toFixed(2)}`;
+import { money as usd } from './compare-logic.js';
 
 export const CMP = {
   en: {
@@ -25,6 +25,8 @@ export const CMP = {
     otherRunning: 'Another comparison is running. Only one at a time.',
     confirmTitle: 'Run this comparison?',
     confirmCost: 'Estimated cost',
+    confirmCap: (usd) => `Each run stops at ${usd}.`,
+    confirmNoCap: 'The installed plugin is too old to cap what each run spends (update critical-thinking to 0.3.1 or later). This run has no cap per try.',
     confirmRuns: (runs, model, reps) => `${runs} tries (${reps} per option), model ${model}. A guess: the real cost can differ.`,
     confirmTried: 'What will be tried next to Claude alone',
     confirmLeftOut: (n) => `${n} more ${n === 1 ? 'was' : 'were'} left out because the safety scan found high risk.`,
@@ -52,6 +54,7 @@ export const CMP = {
     prevCol: 'Previous option',
     nextCol: 'Next option',
     bestHere: 'Best here',
+    mostPasses: 'Most passes',
     nothingInstalled: 'nothing installed',
     keepAlone: 'Keep Claude alone',
     keptAlone: 'Nothing was installed.',
@@ -60,6 +63,8 @@ export const CMP = {
     pricier: { up: 'more', down: 'less', same: 'same cost' },
     vsAlone: (d) => `${d > 0 ? '+' : '−'}${Math.abs(d)} vs Claude alone`,
     takeNone: 'No option did better than Claude alone in the checks.',
+    takeNoWinner: (n) => `No clear winner: with ${n} ${n === 1 ? 'try' : 'tries'} each, the differences could be luck.`,
+    takeAdvice: (text) => `The plugin suggests: ${text}`,
     takeLook: (design) => (design ? 'Look at the pages below: the numbers only check that they work.' : 'Read the changes below to judge them.'),
     takeBest: (name, a, n, cost) => `${name} did best: ${a} of ${n} tries worked.${cost ? ` ${cost}` : ''}`,
     takeCost: (p) => (p >= 0 ? `It cost ${p} % more per try.` : `It cost ${-p} % less per try.`),
@@ -153,6 +158,8 @@ export const CMP = {
     otherRunning: 'Ya hay otra comparación corriendo. Solo una a la vez.',
     confirmTitle: '¿Correr esta comparación?',
     confirmCost: 'Costo estimado',
+    confirmCap: (usd) => `Cada corrida se detiene en ${usd}.`,
+    confirmNoCap: 'El plugin instalado es muy viejo para limitar lo que gasta cada corrida (actualiza critical-thinking a 0.3.1 o más nuevo). Esta comparación no tiene tope por intento.',
     confirmRuns: (runs, model, reps) => `${runs} intentos (${reps} por opción), modelo ${model}. Es un cálculo: el costo real puede variar.`,
     confirmTried: 'Lo que se probará junto a Claude solo',
     confirmLeftOut: (n) => `${n} más ${n === 1 ? 'quedó fuera' : 'quedaron fuera'} porque el escaneo de seguridad vio riesgo alto.`,
@@ -180,6 +187,7 @@ export const CMP = {
     prevCol: 'Opción anterior',
     nextCol: 'Opción siguiente',
     bestHere: 'La mejor aquí',
+    mostPasses: 'Más aciertos',
     nothingInstalled: 'nada instalado',
     keepAlone: 'Quedarme con Claude solo',
     keptAlone: 'No se instaló nada.',
@@ -188,6 +196,8 @@ export const CMP = {
     pricier: { up: 'más', down: 'menos', same: 'mismo costo' },
     vsAlone: (d) => `${d > 0 ? '+' : '−'}${Math.abs(d)} contra Claude solo`,
     takeNone: 'Ninguna opción superó a Claude solo en las revisiones.',
+    takeNoWinner: (n) => `Sin ganador claro: con ${n} ${n === 1 ? 'intento' : 'intentos'} cada una, las diferencias podrían ser suerte.`,
+    takeAdvice: (text) => `El plugin sugiere: ${text}`,
     takeLook: (design) => (design ? 'Mira las páginas de abajo: los números solo revisan que funcionen.' : 'Lee los cambios de abajo para juzgarlos.'),
     takeBest: (name, a, n, cost) => `${name} salió mejor: ${a} de ${n} intentos salieron bien.${cost ? ` ${cost}` : ''}`,
     takeCost: (p) => (p >= 0 ? `Costó ${p} % más por intento.` : `Costó ${-p} % menos por intento.`),

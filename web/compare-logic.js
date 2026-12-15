@@ -1,0 +1,54 @@
+// The parts of the Compare view that decide what to say, with no page in them, so they can be tested on their own:
+// how money is written, which option gets a mark, and the sentence at the top of the result.
+
+/** Money a person can read: 2 decimals from $0.10 up, 3 below it, and "<$0.001" for a trace. */
+export function money(n) {
+  if (n === 0) return '$0.00';
+  if (n < 0.001) return '<$0.001';
+  return `$${n.toFixed(n < 0.1 ? 3 : 2)}`;
+}
+
+export const rate = (a) => (a.attempts.length === 0 ? null : a.successes / a.attempts.length);
+
+/** Options best first: more tries that worked, then cheaper, Claude alone last on a tie. */
+export function sorted(result) {
+  return [...result.arms].sort((a, b) => {
+    const ra = rate(a) ?? -1;
+    const rb = rate(b) ?? -1;
+    return rb - ra || (a.meanCostUsd ?? 99) - (b.meanCostUsd ?? 99) || (a.kind === 'baseline' ? 1 : -1);
+  });
+}
+
+/** An option the numbers can call better than Claude alone, if there is one. */
+export const clearWinner = (result) => sorted(result).find((a) => a.kind !== 'baseline' && a.verdict === 'clear_improvement');
+
+/**
+ * The mark on one column. "best" only for a clear improvement. Without one, "most" goes to the option that worked
+ * strictly more often than every other one (a tie gets no mark), and it never says "best".
+ */
+export function highlight(result) {
+  const clear = clearWinner(result);
+  if (clear !== undefined) return { arm: clear, kind: 'best' };
+  const tried = sorted(result).filter((a) => a.attempts.length > 0 && a.verdict !== 'blocked');
+  const [top, next] = tried;
+  if (top === undefined || next === undefined || rate(next) === rate(top) || rate(top) === 0) return null;
+  return { arm: top, kind: 'most' };
+}
+
+/** [headline, detail, the plugin's recommendation or null]; `t` is the words of the current language. */
+export function takeaway(result, t) {
+  const design = result.taskKind === 'design';
+  const base = result.arms.find((a) => a.kind === 'baseline');
+  const rec = result.recommendation?.text ?? null;
+  const clear = clearWinner(result);
+  if (clear !== undefined) {
+    const n = clear.attempts.length;
+    const p = clear.meanCostUsd !== null && base?.meanCostUsd ? ((clear.meanCostUsd - base.meanCostUsd) / base.meanCostUsd) * 100 : null;
+    return [t.takeBest(clear.name, clear.successes, n, p === null ? '' : t.takeCost(Math.round(p))), t.why.clear_improvement(clear.successes, base?.successes ?? 0, n), null];
+  }
+  const best = sorted(result).find((a) => a.kind !== 'baseline' && a.attempts.length > 0);
+  const baseRate = base === undefined ? null : rate(base);
+  if (best === undefined || baseRate === null || rate(best) < baseRate || best.verdict === 'worse') return [t.takeNone, t.takeLook(design), rec];
+  const counts = result.arms.map((a) => a.attempts.length).filter((n) => n > 0);
+  return [t.takeNoWinner(Math.min(...counts)), t.takeLook(design), rec];
+}

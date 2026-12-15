@@ -10,6 +10,7 @@ import type { ExecResult, PluginActions } from './service.ts';
 export const DEMO_OFFER_ID = '20261215-101500-a1b2c3';
 const DESIGN_DONE_ID = '20261213-091000-d35a10';
 const CODE_DONE_ID = '20261214-163000-c0de01';
+const QUICK_DONE_ID = '20261215-084500-71a1e5';
 
 type Style = 'plain' | 'warm' | 'dark';
 interface Arm {
@@ -32,6 +33,13 @@ const CODE_ARMS: readonly Arm[] = [
   { name: 'baseline', kind: 'baseline', style: 'plain', dir: 'baseline', worked: [true, false, false, true, false], cost: 0.12, seconds: 90 },
   { name: 'test-first', kind: 'skill', style: 'plain', dir: 'test-first', worked: [true, true, true, true, true], cost: 0.18, seconds: 115 },
   { name: 'refactor-guard', kind: 'plugin', style: 'plain', dir: 'refactor-guard', worked: [true, false, true, false, true], cost: 0.22, seconds: 140 },
+];
+
+/** Two tries each and a few thousandths of a dollar per try: the case where the numbers cannot tell the options apart. */
+const QUICK_ARMS: readonly Arm[] = [
+  { name: 'baseline', kind: 'baseline', style: 'plain', dir: 'baseline', worked: [true, false], cost: 0.003, seconds: 14 },
+  { name: 'quick-notes', kind: 'skill', style: 'plain', dir: 'quick-notes', worked: [true, true], cost: 0.0031, seconds: 16 },
+  { name: 'tidy-code', kind: 'plugin', style: 'plain', dir: 'tidy-code', worked: [false, true], cost: 0.0034, seconds: 19 },
 ];
 
 const HEADLINES = ['Coffee that shows up before you run out.', 'Fresh beans, on your schedule.', 'Never run out of coffee again.', 'Roasted this week. At your door.', 'Good coffee, without the reordering.'];
@@ -89,6 +97,8 @@ const DIFFS: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 
+const DIFF_LIKE: Readonly<Record<string, string>> = { 'quick-notes': 'test-first', 'tidy-code': 'refactor-guard' };
+
 interface Written {
   readonly resultsPath: string;
   readonly progressPath: string;
@@ -105,8 +115,8 @@ function round(n: number, digits = 4): number {
 }
 
 /** Writes results.json, progress.json, the diffs and the pages of one invented comparison under offers/<id>/results. */
-function writeComparison(dataDir: string, id: string, kind: 'design' | 'code'): Written {
-  const arms = kind === 'design' ? DESIGN_ARMS : CODE_ARMS;
+function writeComparison(dataDir: string, id: string, kind: 'design' | 'code', quick = false): Written {
+  const arms = quick ? QUICK_ARMS : kind === 'design' ? DESIGN_ARMS : CODE_ARMS;
   const base = `offers/${id}/results`;
   const root = path.join(dataDir, base);
   const docArms = arms.map((arm, armIndex) => ({
@@ -125,7 +135,7 @@ function writeComparison(dataDir: string, id: string, kind: 'design' | 'code'): 
       const seconds = round(arm.seconds * (0.9 + ((rep * 3 + armIndex) % 4) * 0.07), 1);
       const outputs: Record<string, unknown> = { dir, diff_path: null, diff_truncated: false, diff_bytes: 0, changed_files: [], changed_files_truncated: false, artifacts: [], entry: null, artifacts_skipped: 0 };
       if (kind === 'code') {
-        const options = DIFFS[arm.name] ?? [];
+        const options = DIFFS[DIFF_LIKE[arm.name] ?? arm.name] ?? [];
         const diff = worked ? (options[0] ?? '') : (options[1] ?? options[0] ?? '');
         put(root, `${dir}/diff.patch`, diff);
         const passed = worked ? 4 : arm.name === 'baseline' ? 1 + (rep % 2) : 2;
@@ -150,21 +160,23 @@ function writeComparison(dataDir: string, id: string, kind: 'design' | 'code'): 
   const baseWins = wins('baseline');
   const comparisons = arms
     .filter((a) => a.kind !== 'baseline')
-    .map((a) => ({ name: a.name, verdict: kind === 'code' && a.name === 'test-first' ? 'clear_improvement' : 'insufficient', p_value: kind === 'code' && a.name === 'test-first' ? 0.0476 : round(wins(a.name) === baseWins ? 1 : 0.1667) }));
+    .map((a) => ({ name: a.name, verdict: !quick && kind === 'code' && a.name === 'test-first' ? 'clear_improvement' : 'insufficient', p_value: !quick && kind === 'code' && a.name === 'test-first' ? 0.0476 : round(wins(a.name) === baseWins ? 1 : 0.1667) }));
   const doc = {
     schema_version: 1,
     kind: 'comparison-result',
     generated_at: '2026-12-15T10:30:00Z',
-    name: kind === 'design' ? 'pricing-page' : 'date-fix',
-    task: kind === 'design' ? 'Build the pricing page for the coffee plans' : 'Fix parse_date so it accepts 03/11/2026',
+    name: quick ? 'date-typo' : kind === 'design' ? 'pricing-page' : 'date-fix',
+    task: quick ? 'Fix the typo in the date error message' : kind === 'design' ? 'Build the pricing page for the coffee plans' : 'Fix parse_date so it accepts 03/11/2026',
     verify: kind === 'design' ? 'python3 check.py' : 'python3 -m unittest',
     model: 'haiku',
-    repetitions: 5,
+    repetitions: arms[0]?.worked.length ?? 5,
     simulated: true,
     task_kind: kind,
     offer_id: id,
     arms: docArms,
-    analysis: { comparisons, recommendation: { action: kind === 'code' ? 'install' : 'none', candidate: kind === 'code' ? 'test-first' : null, strength: 'weak' } },
+    analysis: { comparisons, recommendation: quick
+        ? { action: 'none', candidate: null, strength: 'none', text: 'do not install anything for this task' }
+        : { action: kind === 'code' ? 'install' : 'none', candidate: kind === 'code' ? 'test-first' : null, strength: 'weak', text: kind === 'code' ? 'install test-first for this kind of task' : 'do not install anything for this task' } },
   };
   put(root, 'results.json', `${JSON.stringify(doc, null, 2)}\n`);
   return { resultsPath: `${base}/results.json`, progressPath: `${base}/progress.json` };
@@ -208,6 +220,16 @@ function offerRecord(id: string, kind: 'design' | 'code', status: string, extra:
   };
 }
 
+const quickOffer = {
+  task: 'Fix the typo in the date error message',
+  repetitions: 2,
+  candidates: [
+    { name: 'quick-notes', kind: 'skill', source: 'example-org', url: 'https://github.com/example-org/quick-notes', risk: 'none', score: 0 },
+    { name: 'tidy-code', kind: 'plugin', source: 'example-labs', url: 'https://github.com/example-labs/tidy-code', risk: 'none', score: 0 },
+  ],
+  estimate: { runs: 6, approx_cost_per_run_usd: 0.003, approx_total_usd: 0.019 },
+};
+
 export interface DemoCompare {
   readonly dataDir: string;
   readonly actions: PluginActions;
@@ -223,8 +245,10 @@ export function createDemoCompare(options: { stepMs?: number } = {}): DemoCompar
   };
   const doneCode = writeComparison(dataDir, CODE_DONE_ID, 'code');
   const doneDesign = writeComparison(dataDir, DESIGN_DONE_ID, 'design');
+  const doneQuick = writeComparison(dataDir, QUICK_DONE_ID, 'code', true);
   add(offerRecord(CODE_DONE_ID, 'code', 'done', { results_path: doneCode.resultsPath, progress_path: doneCode.progressPath, measured_cost_usd: 2.07 }));
   add(offerRecord(DESIGN_DONE_ID, 'design', 'done', { results_path: doneDesign.resultsPath, progress_path: doneDesign.progressPath, measured_cost_usd: 4.05 }));
+  add(offerRecord(QUICK_DONE_ID, 'code', 'done', { ...quickOffer, results_path: doneQuick.resultsPath, progress_path: doneQuick.progressPath, measured_cost_usd: 0.019 }));
   add(offerRecord(DEMO_OFFER_ID, 'design', 'pending'));
   const timers = new Set<NodeJS.Timeout>();
   let closed = false;
@@ -291,7 +315,7 @@ export function createDemoCompare(options: { stepMs?: number } = {}): DemoCompar
     actions: {
       run,
       dismiss: (id) => {
-        add(offerRecord(id, id === CODE_DONE_ID ? 'code' : 'design', 'dismissed'));
+        add(offerRecord(id, id === CODE_DONE_ID || id === QUICK_DONE_ID ? 'code' : 'design', 'dismissed'));
         return Promise.resolve({ ok: true });
       },
     },
