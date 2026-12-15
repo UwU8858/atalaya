@@ -135,7 +135,7 @@ export function createCompare(host) {
           ),
         ),
       ),
-      offer.excluded.length > 0 ? el('p', { class: 'note', text: t.confirmLeftOut(offer.excluded.length) }) : null,
+      ...(offer.excluded.length > 0 ? [el('p', { class: 'note', text: t.confirmLeftOut(offer.excluded.length) })] : []),
       el('p', { class: 'warn', role: 'note', text: t.confirmWarn }),
     );
     const run = el('button', { type: 'submit', class: 'btn prim', k: 'confirm-run', text: offer.estimateUsd === null ? t.confirmRunNoCost : t.confirmRun(offer.estimateUsd) });
