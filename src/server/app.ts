@@ -63,14 +63,20 @@ export async function buildApp(ctx: Context, webDir: string = WEB_DIR): Promise<
   app.post<{ Body: { key: string } }>(
     '/api/session',
     {
-      config: { public: true, rate: 'auth' },
+      // No rate group: only WRONG keys are counted (below), so spending the allowance cannot lock out the right key.
+      config: { public: true },
       schema: {
         body: { type: 'object', required: ['key'], additionalProperties: false, properties: { key: { type: 'string', minLength: 1, maxLength: 256 } } },
       },
     },
     (req, reply) => {
       const result = ctx.auth.redeem(req.body.key);
-      if (result === null) return sendError(reply, 401, 'bad_key', MESSAGES.badKey);
+      if (result === null) {
+        if (ctx.auth.noteWrongKey(ctx.now())) return sendError(reply, 401, 'bad_key', MESSAGES.badKey);
+        req.rejection = 'rate';
+        ctx.rejections.count('rate');
+        return sendError(reply, 429, 'too_many', MESSAGES.rate);
+      }
       reply.setCookie(SESSION_COOKIE, result.cookie, { httpOnly: true, sameSite: 'strict', path: '/' });
       return { csrf: result.session.csrf, demo: ctx.source.demo, version: ctx.version };
     },

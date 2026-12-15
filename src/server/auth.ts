@@ -26,9 +26,13 @@ export function sameSecret(a: string, b: string): boolean {
   return timingSafeEqual(sha256(a), sha256(b));
 }
 
+/** Wrong start keys allowed per minute. Only wrong keys count: the right one is never locked out. */
+export const WRONG_KEYS_PER_MINUTE = 10;
+
 export class AuthStore {
   readonly #startKey: string;
   #keyUsed = false;
+  #wrongKeys: number[] = [];
   readonly #sessions = new Map<string, Session>();
 
   constructor(startKey: string = randomBytes(32).toString('base64url')) {
@@ -52,6 +56,17 @@ export class AuthStore {
     const session: Session = { hash: sha256(cookie).toString('hex'), csrf: randomBytes(32).toString('base64url') };
     this.#sessions.set(session.hash, session);
     return { cookie, session };
+  }
+
+  /**
+   * Counts one wrong key. Returns false when the minute's allowance is already spent (answer 429, but the check
+   * of the key itself was still made, so the right key goes through even then).
+   */
+  noteWrongKey(now: number): boolean {
+    this.#wrongKeys = this.#wrongKeys.filter((t) => t > now - 60_000);
+    if (this.#wrongKeys.length >= WRONG_KEYS_PER_MINUTE) return false;
+    this.#wrongKeys.push(now);
+    return true;
   }
 
   /** The session behind a cookie value, or null. */

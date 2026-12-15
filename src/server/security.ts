@@ -49,7 +49,7 @@ export type RejectionKind = 'remote' | 'host' | 'path' | 'options' | 'origin' | 
 
 const MUTATIONS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const LOOPBACK = new Set(['127.0.0.1', '::ffff:127.0.0.1']);
-const RATE_LIMITS: Readonly<Record<RateGroup, number>> = { auth: 10, answer: 120, open: 10 };
+const RATE_LIMITS: Readonly<Record<RateGroup, number>> = { answer: 120, open: 10 };
 
 function pathOnly(url: string): string {
   const i = url.indexOf('?');
