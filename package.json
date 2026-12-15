@@ -12,6 +12,7 @@
     "bin",
     "dist",
     "plugin",
+    "web",
     "LICENSE",
     "NOTICE"
   ],
