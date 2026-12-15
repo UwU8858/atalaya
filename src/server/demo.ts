@@ -144,6 +144,7 @@ function demoWait(id: string, state: TerminalState, sinceMs: number): WaitView |
       detail: 'npm run build -- --base /docs/',
       questions: null,
       accepts: ACCEPTS.permission,
+      partial: false,
       sinceMs,
       untilMs: until,
     };
@@ -169,6 +170,7 @@ function demoWait(id: string, state: TerminalState, sinceMs: number): WaitView |
         },
       ],
       accepts: ACCEPTS.question,
+      partial: false,
       sinceMs,
       untilMs: until,
     };
@@ -184,6 +186,7 @@ function demoWait(id: string, state: TerminalState, sinceMs: number): WaitView |
       detail: 'Move the 6 route handlers into their own files\n\n1. One file per resource under routes/\n2. Keep the old paths working\n3. Run the tests after each move',
       questions: null,
       accepts: ACCEPTS.plan,
+      partial: false,
       sinceMs,
       untilMs: until,
     };

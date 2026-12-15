@@ -98,6 +98,7 @@ const TEXT = {
     already: 'It was already answered, probably in its terminal.',
     sendFailed: 'Nothing was sent: Atalaya is not answering. Try again in a moment.',
     viewOnly: 'Answer it in its terminal: this run of Atalaya only watches.',
+    partialNote: 'Part of this was hidden (it looked like a secret) or cut because it is long, so Atalaya cannot show everything you would be allowing. Answer it in its terminal. You can still deny it here.',
     inTerminal: 'A dialog is open in its terminal. Answer it there:',
     attachHint: 'To type in this terminal, attach to it:',
     copy: 'Copy',
@@ -240,6 +241,7 @@ const TEXT = {
     already: 'Ya estaba contestada, seguramente en su terminal.',
     sendFailed: 'No se envió nada: Atalaya no responde. Inténtalo en un momento.',
     viewOnly: 'Contéstala en su terminal: esta vez Atalaya solo vigila.',
+    partialNote: 'Una parte se ocultó (parecía un secreto) o se recortó por larga, así que Atalaya no puede mostrarte todo lo que permitirías. Contéstala en la terminal. Aquí sí puedes negarla.',
     inTerminal: 'Hay un diálogo abierto en su terminal. Contéstalo ahí:',
     attachHint: 'Para escribir en esta terminal, conéctate a ella:',
     copy: 'Copiar',
@@ -554,11 +556,14 @@ function waitBlock(wait) {
 
   if (wait.kind === 'permission') {
     const deny = moreArea(wait, 'deny', t.denyReason, t.sendDenial, (message) => void answer(wait, message ? { decision: 'deny', message } : { decision: 'deny' }));
+    // When part of what would be allowed was hidden or cut, there is no "Allow": only the terminal can say yes.
+    const canAllow = !wait.partial && (wait.accepts ?? []).includes('allow');
+    if (!canAllow) ask.append(el('p', { class: 'note', text: t.partialNote }));
     ask.append(
       el(
         'div',
         { class: 'acts' },
-        button(t.allowOnce, () => void answer(wait, { decision: 'allow' }), { class: 'btn prim', k: `allow-${wait.id}`, 'aria-label': label(t.allowOnce) }),
+        ...(canAllow ? [button(t.allowOnce, () => void answer(wait, { decision: 'allow' }), { class: 'btn prim', k: `allow-${wait.id}`, 'aria-label': label(t.allowOnce) })] : []),
         button(t.deny, deny.toggle, { k: `deny-${wait.id}`, 'aria-label': label(t.deny), 'data-opens': '' }),
       ),
       deny.box,

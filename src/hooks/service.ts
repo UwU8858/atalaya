@@ -136,7 +136,8 @@ export class WaitService {
       summary: c.summary,
       detail: c.detail,
       questions: c.questions,
-      accepts: ACCEPTS[c.kind],
+      accepts: c.complete ? ACCEPTS[c.kind] : ACCEPTS[c.kind].filter((d) => d === 'deny'),
+      partial: !c.complete,
       sinceMs: now,
       untilMs,
     };

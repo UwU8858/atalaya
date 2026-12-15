@@ -26,8 +26,13 @@ export interface WaitView {
   /** The longer text to decide with (command, change, plan), or null. */
   readonly detail: string | null;
   readonly questions: readonly WaitQuestion[] | null;
-  /** The answers this wait accepts. */
+  /** The answers this wait accepts. A `partial` permission accepts only `deny`. */
   readonly accepts: readonly AnswerDecision[];
+  /**
+   * True when something of what would be approved was hidden (a possible secret), cut or missing, so the page cannot
+   * show all of it. The page then offers no "Allow": it says to answer in the terminal. Denying is still possible.
+   */
+  readonly partial: boolean;
   readonly sinceMs: number;
   /** After this the wait is let go and the terminal asks as usual. */
   readonly untilMs: number;
