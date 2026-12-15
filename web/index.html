@@ -30,6 +30,7 @@
             </select>
           </label>
           <button id="theme" class="btn icon-btn" type="button" aria-pressed="false"><span class="theme-glyph" aria-hidden="true"></span><span class="sr" data-t="dark"></span></button>
+          <button id="compare-btn" class="btn" type="button" aria-pressed="false"><span data-t="compareNav"></span><span id="compare-badge" class="badge" data-running="no" hidden></span></button>
           <button id="open-btn" class="btn prim" type="button" aria-haspopup="dialog" data-t="openTerminal"></button>
         </div>
       </header>
@@ -39,6 +40,7 @@
         <div><p id="banner-title" class="banner-title"></p><p id="banner-text" class="banner-text"></p></div>
       </div>
 
+      <div id="view-terminals">
       <section class="day" aria-labelledby="day-title">
         <div class="day-head">
           <h2 id="day-title" class="day-title" data-t="today"></h2>
@@ -58,6 +60,7 @@
       <div class="body">
         <section class="list-col" aria-labelledby="terminals-title">
           <h2 id="terminals-title" class="sr" tabindex="-1" data-t="terminals"></h2>
+          <div id="offers" class="offers" hidden></div>
           <ul id="terminals" class="cards"></ul>
           <div id="list-empty" class="empty" hidden>
             <p id="list-empty-title" class="empty-title"></p>
@@ -70,6 +73,9 @@
           <div id="detail-body"></div>
         </section>
       </div>
+      </div>
+
+      <section id="view-compare" class="compare" aria-labelledby="cmp-title" tabindex="-1" hidden></section>
 
       <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
     </div>
@@ -104,6 +110,9 @@
         </div>
       </form>
     </dialog>
+
+    <dialog id="compare-dialog" class="dialog"></dialog>
+    <dialog id="adopt-dialog" class="dialog adopt-dialog"></dialog>
 
     <script src="/app.js" type="module"></script>
   </body>

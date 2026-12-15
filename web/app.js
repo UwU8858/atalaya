@@ -5,6 +5,8 @@
 //  - Every write sends the CSRF token. In demo mode nothing is sent: the buttons only say what they would do.
 //  - English and Spanish, chosen from the browser, with a selector. Light and dark themes.
 
+import { createCompare } from './compare.js';
+
 // ---------------------------------------------------------------------------------------------------------------
 // Words
 
@@ -16,6 +18,7 @@ const TEXT = {
     language: 'Language',
     dark: 'Dark theme',
     openTerminal: 'Open a terminal',
+    compareNav: 'Compare',
     today: 'Today',
     lgWorking: 'Working',
     lgPermission: 'Asks permission',
@@ -160,6 +163,7 @@ const TEXT = {
     language: 'Idioma',
     dark: 'Tema oscuro',
     openTerminal: 'Abrir terminal',
+    compareNav: 'Comparar',
     today: 'Hoy',
     lgWorking: 'Trabajando',
     lgPermission: 'Pide permiso',
@@ -880,7 +884,7 @@ function renderList() {
   const showEmpty = all.length === 0 && (conn === 'live' || conn === 'connecting') && health !== 'starting' && health !== 'no_claude';
   empty.hidden = !showEmpty;
   list.hidden = all.length === 0;
-  list.parentElement.hidden = all.length === 0 && !showEmpty;
+  list.parentElement.hidden = all.length === 0 && !showEmpty && !compare.hasCards();
   if (showEmpty) {
     $('list-empty-title').textContent = t.emptyTitle;
     $('list-empty-text').textContent = can.open ? t.emptyText : t.emptyTextNoOpen;
@@ -996,6 +1000,7 @@ function render() {
     renderLanes();
     renderList();
     renderDetail();
+    compare.render();
   });
 }
 
@@ -1092,6 +1097,11 @@ openForm.addEventListener('submit', async (event) => {
 });
 
 // ---------------------------------------------------------------------------------------------------------------
+// Compare view (web/compare.js)
+
+const compare = createCompare({ el, $, button, lang: () => lang, csrf: () => csrf, get, send, say, span, render, keepingFocus });
+
+// ---------------------------------------------------------------------------------------------------------------
 // Language and theme
 
 $('lang').addEventListener('change', (event) => {
@@ -1124,6 +1134,7 @@ function load(snapshot) {
   for (const wait of snapshot.waits ?? []) waits.set(wait.id, wait);
   if ((snapshot.can?.answer ?? false) !== can.answer) waitEls.clear();
   can = snapshot.can ?? can;
+  if (snapshot.compare) compare.setSummary(snapshot.compare);
   pickDefault();
   render();
 }
@@ -1182,6 +1193,9 @@ function listen() {
     if (closed.outcome === 'terminal' && !answered.has(closed.id) && !demo) say(T().answeredInTerminal);
     answered.delete(closed.id);
     render();
+  });
+  events.addEventListener('compare', (e) => {
+    compare.setSummary(JSON.parse(e.data));
   });
   events.addEventListener('flow', (e) => {
     const change = JSON.parse(e.data);
