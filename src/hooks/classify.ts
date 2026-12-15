@@ -47,7 +47,7 @@ function extraFields(entry: Record<string, unknown>, shown: readonly string[]): 
   const lines: string[] = [];
   for (const [key, value] of Object.entries(entry)) {
     if (shown.includes(key) || value === undefined || value === null || value === false) continue;
-    lines.push(`${key}: ${typeof value === 'string' ? value : (JSON.stringify(value) ?? String(value))}`);
+    lines.push(`${key}: ${typeof value === 'string' ? value : JSON.stringify(value)}`);
   }
   return lines;
 }
