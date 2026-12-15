@@ -4,7 +4,7 @@
 //  - Pages other people's code produced are shown in <iframe sandbox="">: no scripts, no forms, no access to this page.
 //  - The only thing here that spends money is the "run" button of the confirmation dialog.
 import { CMP } from './compare-text.js';
-import { highlight, money, sorted, takeaway } from './compare-logic.js';
+import { highlight, money, reputationLine, sorted, starsText, takeaway } from './compare-logic.js';
 
 const MAX_DIFF_LINES = 1500;
 
@@ -26,6 +26,27 @@ export function createCompare(host) {
   const offers = () => summary.offers;
   const offerById = (id) => offers().find((o) => o.id === id);
   const pending = () => offers().filter((o) => o.status === 'pending');
+
+  // -------------------------------------------------------------------------------------------------------------
+  // Reputation: "[Established] ★ 1.2k · updated 2 weeks ago · MIT". The trust level is a word in a tinted pill (never
+  // colour alone). Nothing is drawn for a candidate that has no reputation (an older plugin).
+
+  function repRow(rep, extra = {}) {
+    if (rep === null || rep === undefined) return null;
+    const t = L();
+    const w = t.rep;
+    const now = Date.now();
+    const line = reputationLine(rep, now, host.lang(), w);
+    const facts = line.split(' · ').slice(0, -1).join(' · ');
+    const hint = [rep.trustReason, rep.repo, rep.ownerType === null ? null : w.owner[rep.ownerType]].filter((x) => typeof x === 'string' && x !== '').join(' · ');
+    return el(
+      'span',
+      { class: 'rep', 'aria-label': `${w.label}: ${line}${rep.installed ? `, ${w.installed}` : ''}`, title: hint === '' ? false : hint, ...extra },
+      el('span', { class: `trust trust-${rep.trust}`, text: w.trust[rep.trust] }),
+      rep.installed ? el('span', { class: 'trust trust-installed', text: w.installed }) : null,
+      el('span', { class: 'rep-facts', text: facts }),
+    );
+  }
 
   // -------------------------------------------------------------------------------------------------------------
   // Offer card (in the terminal list)
@@ -66,7 +87,11 @@ export function createCompare(host) {
       'div',
       { class: 'ask-box' },
       el('p', { class: 'ask-title' }, el('b', { text: t.offerFound(offer.candidates.length) }), ` ${t.offerSee}`, el('b', { class: 'est', text: cost })),
-      el('p', { class: 'note', text: offer.candidates.map((c) => c.name).join(', ') }),
+      el(
+        'ul',
+        { class: 'offer-cands' },
+        ...offer.candidates.map((c) => el('li', {}, el('b', { class: 'cand-name', text: c.name }), repRow(c.reputation, { 'data-k': `rep-${offer.id}-${c.name}` }))),
+      ),
     );
     item.append(el('div', { class: 'ask' }, box));
     if (offer.status === 'failed') box.append(el('p', { class: 'note bad', text: `${t.failedCard} ${offer.error ?? ''}`.trim() }));
@@ -132,10 +157,16 @@ export function createCompare(host) {
             el('span', { class: `arm arm-${Math.min(i + 1, 3)}`, text: c.name }),
             el('span', { class: 'muted', text: [t[c.kind], c.source].filter((part) => typeof part === 'string' && part !== '').join(', ') }),
             el('span', { class: `risk risk-${c.risk}`, text: riskText(c.risk) }),
+            repRow(c.reputation),
+            c.reputation?.trustReason ? el('span', { class: 'rep-why', text: c.reputation.trustReason }) : null,
           ),
         ),
       ),
+      ...(offer.minTrust === null ? [] : [el('p', { class: 'note', k: 'confirm-min-trust', text: t.rep.minNote(t.rep.trust[offer.minTrust]) })]),
       ...(offer.excluded.length > 0 ? [el('p', { class: 'note', text: t.confirmLeftOut(offer.excluded.length) })] : []),
+      ...offer.excluded
+        .filter((e) => e.trust !== null && offer.minTrust !== null)
+        .map((e) => el('p', { class: 'note left-out', text: t.rep.leftOutTrust(e.name, t.rep.trust[e.trust], e.stars === null ? null : starsText(e.stars), t.rep.trust[offer.minTrust]) })),
       el('p', { class: 'warn', role: 'note', text: t.confirmWarn }),
     );
     const run = el('button', { type: 'submit', class: 'btn prim', k: 'confirm-run', text: offer.estimateUsd === null ? t.confirmRunNoCost : t.confirmRun(offer.estimateUsd) });
@@ -343,6 +374,7 @@ export function createCompare(host) {
       el('h3', { id, class: `arm ${armClass(result, arm.name)}`, text: name }),
       el('span', { class: 'src', text: isBase ? t.nothingInstalled : t[arm.kind] }),
       mark?.arm === arm ? el('span', { class: mark.kind === 'best' ? 'best-tag' : 'best-tag soft', text: mark.kind === 'best' ? t.bestHere : t.mostPasses }) : null,
+      isBase ? null : repRow(arm.reputation, { 'data-k': `rep-col-${arm.name}` }),
     );
     const made =
       result.taskKind === 'design'

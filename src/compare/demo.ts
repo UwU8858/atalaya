@@ -184,6 +184,22 @@ function writeComparison(dataDir: string, id: string, kind: 'design' | 'code', q
 
 const nowIso = (): string => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
 
+const DAY_MS = 86_400_000;
+
+/** The reputation fields the plugin (0.4 and later) adds to a candidate. Invented, like everything in the demo. */
+function reputation(repo: string, stars: number | null, daysAgo: number | null, license: string | null, trust: string, reason: string, extra: { installed?: boolean; owner?: 'Organization' | 'User' } = {}): Record<string, unknown> {
+  return {
+    repo,
+    stars,
+    pushed_at: daysAgo === null ? null : new Date(Date.now() - daysAgo * DAY_MS).toISOString().replace(/\.\d+Z$/, 'Z'),
+    license,
+    owner_type: extra.owner ?? 'Organization',
+    trust,
+    trust_reason: reason,
+    installed: extra.installed ?? false,
+  };
+}
+
 function offerRecord(id: string, kind: 'design' | 'code', status: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
   const design = kind === 'design';
   return {
@@ -201,14 +217,20 @@ function offerRecord(id: string, kind: 'design' | 'code', status: string, extra:
     repetitions: 5,
     candidates: design
       ? [
-          { name: 'landing-kit', kind: 'plugin', source: 'example-labs', url: 'https://github.com/example-labs/landing-kit', risk: 'none', score: 0 },
-          { name: 'clean-ui', kind: 'skill', source: 'example-org', url: 'https://github.com/example-org/clean-ui', risk: 'medium', score: 35 },
+          { name: 'landing-kit', kind: 'plugin', source: 'example-labs', url: 'https://github.com/example-labs/landing-kit', risk: 'none', score: 0, ...reputation('example-labs/landing-kit', 1234, 14, 'MIT', 'established', '1.2k stars, pushed 2 weeks ago, MIT licence') },
+          { name: 'clean-ui', kind: 'skill', source: 'example-org', url: 'https://github.com/example-org/clean-ui', risk: 'medium', score: 35, ...reputation('example-org/clean-ui', 47, 92, 'Apache-2.0', 'emerging', '47 stars, pushed 3 months ago', { owner: 'User' }) },
         ]
       : [
-          { name: 'test-first', kind: 'skill', source: 'example-org', url: 'https://github.com/example-org/test-first', risk: 'none', score: 0 },
-          { name: 'refactor-guard', kind: 'plugin', source: 'example-labs', url: 'https://github.com/example-labs/refactor-guard', risk: 'low', score: 12 },
+          { name: 'test-first', kind: 'skill', source: 'example-org', url: 'https://github.com/example-org/test-first', risk: 'none', score: 0, ...reputation('example-org/test-first', 5800, 3, 'MIT', 'established', '5.8k stars, pushed 3 days ago, MIT licence') },
+          { name: 'refactor-guard', kind: 'plugin', source: 'example-labs', url: 'https://github.com/example-labs/refactor-guard', risk: 'low', score: 12, ...reputation('example-labs/refactor-guard', 23, 40, null, 'emerging', '23 stars, pushed last month, no licence found', { owner: 'User' }) },
         ],
-    excluded: design ? [{ name: 'shiny-hooks', kind: 'plugin', source: '', url: '', risk: 'high', score: 90, reason: 'scan_skill.py reported high risk; it never enters an offer' }] : [],
+    min_trust: 'emerging',
+    excluded: design
+      ? [
+          { name: 'shiny-hooks', kind: 'plugin', source: '', url: '', risk: 'high', score: 90, reason: 'scan_skill.py reported high risk; it never enters an offer', ...reputation('example-labs/shiny-hooks', 310, 20, 'MIT', 'established', '310 stars, pushed 3 weeks ago') },
+          { name: 'tiny-pricing', kind: 'skill', source: '', url: '', risk: 'none', score: 0, reason: 'trust is unknown (3 stars); the minimum to offer is emerging.', ...reputation('example-org/tiny-pricing', 3, 200, null, 'unknown', '3 stars', { owner: 'User' }) },
+        ]
+      : [],
     estimate: { runs: 15, approx_cost_per_run_usd: 0.28, approx_total_usd: design ? 4.2 : 2.1 },
     trial_path: `offers/${id}/trial.json`,
     results_path: null,
@@ -224,11 +246,17 @@ const quickOffer = {
   task: 'Fix the typo in the date error message',
   repetitions: 2,
   candidates: [
-    { name: 'quick-notes', kind: 'skill', source: 'example-org', url: 'https://github.com/example-org/quick-notes', risk: 'none', score: 0 },
-    { name: 'tidy-code', kind: 'plugin', source: 'example-labs', url: 'https://github.com/example-labs/tidy-code', risk: 'none', score: 0 },
+    { name: 'quick-notes', kind: 'skill', source: 'example-org', url: 'https://github.com/example-org/quick-notes', risk: 'none', score: 0, ...reputation('example-org/quick-notes', 18400, 1, 'MIT', 'official', 'published by the official marketplace', { installed: true }) },
+    { name: 'tidy-code', kind: 'plugin', source: 'example-labs', url: 'https://github.com/example-labs/tidy-code', risk: 'none', score: 0, ...reputation('example-labs/tidy-code', 61, 700, 'MIT', 'stale', 'no push for 23 months', { installed: true }) },
   ],
   estimate: { runs: 6, approx_cost_per_run_usd: 0.003, approx_total_usd: 0.019 },
 };
+
+/** Folders of demos that are still open: removed when the process ends, even if close() was never reached. */
+const openDirs = new Set<string>();
+process.once('exit', () => {
+  for (const dir of openDirs) rmSync(dir, { recursive: true, force: true });
+});
 
 export interface DemoCompare {
   readonly dataDir: string;
@@ -238,6 +266,7 @@ export interface DemoCompare {
 
 export function createDemoCompare(options: { stepMs?: number } = {}): DemoCompare {
   const dataDir = mkdtempSync(path.join(tmpdir(), 'atalaya-demo-compare-'));
+  openDirs.add(dataDir);
   const stepMs = options.stepMs ?? 450;
   const log = path.join(dataDir, 'offers.jsonl');
   const add = (record: Record<string, unknown>): void => {
@@ -322,6 +351,7 @@ export function createDemoCompare(options: { stepMs?: number } = {}): DemoCompar
     close() {
       closed = true;
       for (const t of timers) clearTimeout(t);
+      openDirs.delete(dataDir);
       rmSync(dataDir, { recursive: true, force: true });
     },
   };

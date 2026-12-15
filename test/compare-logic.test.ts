@@ -23,6 +23,15 @@ interface Logic {
   money(n: number): string;
   highlight(result: Result): { arm: Arm; kind: 'best' | 'most' } | null;
   takeaway(result: Result, t: Words): [string, string, string | null];
+  starsText(n: number): string;
+  agoText(ms: number, now: number, lang: string, today: string): string;
+  reputationLine(rep: Rep | null | undefined, now: number, lang: string, w: Words): string;
+}
+interface Rep {
+  stars: number | null;
+  pushedMs: number | null;
+  license: string | null;
+  trust: string;
 }
 interface Text {
   CMP: Record<'en' | 'es', Words>;
@@ -123,5 +132,41 @@ describe('the words of the cap on spending, in both languages', () => {
     assert.match(text.CMP.es.confirmNoCap as string, /viejo/);
     assert.equal(en.mostPasses, 'Most passes');
     assert.equal(text.CMP.es.mostPasses, 'Más aciertos');
+  });
+});
+
+describe('the reputation line', () => {
+  const NOW = Date.parse('2026-12-15T12:00:00Z');
+  const DAY = 86_400_000;
+  const w = (lang: 'en' | 'es'): Words => text.CMP[lang].rep as Words;
+  const rep = (extra: Partial<Rep> = {}): Rep => ({ stars: 1234, pushedMs: NOW - 14 * DAY, license: 'MIT', trust: 'established', ...extra });
+
+  it('writes stars short', () => {
+    assert.deepEqual([0, 7, 999, 1000, 1234, 9999, 10_000, 12_500, 999_999, 1_500_000].map((n) => logic.starsText(n)), ['0', '7', '999', '1k', '1.2k', '9.9k', '10k', '13k', '1M', '1.5M']);
+  });
+  it('says how long ago in the language of the page', () => {
+    const at = (days: number, lang: string): string => logic.agoText(NOW - days * DAY, NOW, lang, 'today');
+    assert.equal(at(0, 'en'), 'today');
+    assert.equal(at(3, 'en'), '3 days ago');
+    assert.equal(at(14, 'en'), '2 weeks ago');
+    assert.equal(at(90, 'en'), '3 months ago');
+    assert.equal(at(800, 'en'), '2 years ago');
+    assert.equal(at(14, 'es'), 'hace 2 semanas');
+    assert.equal(at(-5, 'en'), 'today', 'a date ahead of the clock is never "in 5 days"');
+  });
+  it('the whole line, in English and in Spanish', () => {
+    assert.equal(logic.reputationLine(rep(), NOW, 'en', w('en')), '★ 1.2k · updated 2 weeks ago · MIT · Established');
+    assert.equal(logic.reputationLine(rep(), NOW, 'es', w('es')), '★ 1.2k · actualizado hace 2 semanas · MIT · Consolidado');
+  });
+  it('leaves out what is not known, and says so when nothing is', () => {
+    assert.equal(logic.reputationLine(rep({ license: null, pushedMs: null }), NOW, 'en', w('en')), '★ 1.2k · Established');
+    assert.equal(logic.reputationLine(rep({ stars: null, license: null, pushedMs: null, trust: 'unknown' }), NOW, 'en', w('en')), 'no GitHub data · Unknown');
+  });
+  it('draws nothing for an offer from an older plugin', () => {
+    assert.equal(logic.reputationLine(null, NOW, 'en', w('en')), '');
+    assert.equal(logic.reputationLine(undefined, NOW, 'es', w('es')), '');
+  });
+  it('has a word for every trust level in both languages', () => {
+    for (const lang of ['en', 'es'] as const) for (const level of ['official', 'established', 'emerging', 'unknown', 'stale']) assert.equal(typeof (w(lang).trust as Record<string, string>)[level], 'string');
   });
 });

@@ -11,6 +11,28 @@ export type TaskKind = 'code' | 'design';
 export const OFFER_STATUSES = ['pending', 'running', 'done', 'dismissed', 'failed'] as const;
 export type OfferStatus = (typeof OFFER_STATUSES)[number];
 
+/** How much a repository can be trusted, best first (the critical-thinking plugin 0.4 and later decides it). */
+export const TRUST_LEVELS = ['official', 'established', 'emerging', 'unknown', 'stale'] as const;
+export type Trust = (typeof TRUST_LEVELS)[number];
+
+/** What is known about a repository's reputation. Every part may be missing (offline, rate limit, an older plugin). */
+export interface ReputationView {
+  /** GitHub stars: a whole number from 0 to 10 million, or null. */
+  readonly stars: number | null;
+  /** Date of the last push (milliseconds since 1970), or null. */
+  readonly pushedMs: number | null;
+  /** SPDX id such as MIT, or null. */
+  readonly license: string | null;
+  readonly ownerType: 'Organization' | 'User' | null;
+  readonly trust: Trust;
+  /** The plugin's one-line reason for the trust level. */
+  readonly trustReason: string;
+  /** `owner/name`, or null. */
+  readonly repo: string | null;
+  /** Already installed on this machine. */
+  readonly installed: boolean;
+}
+
 export interface CandidateView {
   readonly name: string;
   readonly kind: 'skill' | 'plugin';
@@ -22,6 +44,8 @@ export interface CandidateView {
   readonly score: number;
   /** What the person would type to install it. Shown to copy: Atalaya never runs it. */
   readonly adopt: readonly string[];
+  /** Null when the offer comes from a plugin version that does not report it (older than 0.4). */
+  readonly reputation: ReputationView | null;
 }
 
 export interface ProgressRun {
@@ -53,7 +77,9 @@ export interface OfferView {
   readonly model: string;
   readonly repetitions: number;
   readonly candidates: readonly CandidateView[];
-  readonly excluded: readonly { readonly name: string; readonly risk: string; readonly reason: string }[];
+  readonly excluded: readonly { readonly name: string; readonly risk: string; readonly reason: string; readonly trust: Trust | null; readonly stars: number | null }[];
+  /** The lowest trust the plugin offered at (plugin 0.4 and later), or null. */
+  readonly minTrust: Trust | null;
   readonly estimateUsd: number | null;
   readonly estimateRuns: number | null;
   readonly measuredUsd: number | null;
@@ -124,6 +150,8 @@ export interface ArmView {
   readonly verdict: Verdict;
   readonly pValue: number | null;
   readonly adopt: readonly string[];
+  /** The reputation of this option's repository (not for Claude alone), or null when unknown. */
+  readonly reputation: ReputationView | null;
 }
 
 export interface ResultView {

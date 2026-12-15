@@ -8,6 +8,7 @@ import {
   OFFER_ID,
   OFFER_STATUSES,
   PLUGIN_SCHEMA,
+  TRUST_LEVELS,
   type ArmView,
   type ArtifactView,
   type AttemptView,
@@ -15,9 +16,11 @@ import {
   type CompareError,
   type OfferStatus,
   type OfferView,
+  type ReputationView,
   type ProgressView,
   type ResultView,
   type TaskKind,
+  type Trust,
   type Verdict,
 } from '../shared/compare.ts';
 import { sanitize } from '../util/sanitize.ts';
@@ -110,6 +113,35 @@ export function adoptLines(kind: 'skill' | 'plugin', name: string, source: strin
 // ---------------------------------------------------------------------------------------------------------------
 // Offers
 
+// Reputation (critical-thinking 0.4 and later). Everything is checked against limits: a value that does not fit is
+// dropped (null), never shown and never guessed at.
+const MAX_STARS = 10_000_000;
+const MIN_PUSH_MS = Date.UTC(2008, 0, 1);
+const MAX_PUSH_MS = Date.UTC(2100, 0, 1);
+const LICENSE = /^[A-Za-z0-9][A-Za-z0-9.+() -]{0,59}$/;
+const REPUTATION_KEYS = ['stars', 'pushed_at', 'license', 'owner_type', 'trust', 'trust_reason', 'repo', 'installed'] as const;
+
+const trustOf = (x: unknown): Trust | null => TRUST_LEVELS.find((level) => level === x) ?? null;
+
+function reputationOf(value: Record<string, unknown>): ReputationView | null {
+  if (!REPUTATION_KEYS.some((key) => Object.hasOwn(value, key))) return null;
+  const stars = typeof value.stars === 'number' && Number.isInteger(value.stars) && value.stars >= 0 && value.stars <= MAX_STARS ? value.stars : null;
+  const pushed = typeof value.pushed_at === 'string' && value.pushed_at.length <= 40 ? Date.parse(value.pushed_at) : Number.NaN;
+  const license = typeof value.license === 'string' && LICENSE.test(value.license) && !/^(?:noassertion|none)$/i.test(value.license) ? value.license : null;
+  const [owner, name] = typeof value.repo === 'string' ? value.repo.split('/') : [];
+  const repo = typeof value.repo === 'string' && value.repo.split('/').length === 2 && owner !== undefined && name !== undefined && OWNER.test(owner) && SAFE_NAME.test(name) ? value.repo : null;
+  return {
+    stars,
+    pushedMs: Number.isFinite(pushed) && pushed >= MIN_PUSH_MS && pushed < MAX_PUSH_MS ? pushed : null,
+    license,
+    ownerType: value.owner_type === 'Organization' || value.owner_type === 'User' ? value.owner_type : null,
+    trust: trustOf(value.trust) ?? 'unknown',
+    trustReason: text(value.trust_reason, 160),
+    repo,
+    installed: value.installed === true,
+  };
+}
+
 function candidateOf(value: unknown): CandidateView | null {
   if (!isObject(value)) return null;
   const name = text(value.name, 80);
@@ -117,7 +149,7 @@ function candidateOf(value: unknown): CandidateView | null {
   const kind = value.kind === 'plugin' ? 'plugin' : 'skill';
   const source = detail(value.source, 80);
   const url = plainGithubUrl(value.url);
-  return { name, kind, source, url, risk: text(value.risk, 12) || 'none', score: num(value.score) ?? 0, adopt: adoptLines(kind, name, source, url) };
+  return { name, kind, source, url, risk: text(value.risk, 12) || 'none', score: num(value.score) ?? 0, adopt: adoptLines(kind, name, source, url), reputation: reputationOf(value) };
 }
 
 function offerOf(record: Record<string, unknown>, progress: ProgressView | null): OfferView | null {
@@ -131,7 +163,7 @@ function offerOf(record: Record<string, unknown>, progress: ProgressView | null)
   const excluded = (Array.isArray(record.excluded) ? record.excluded : [])
     .slice(0, 12)
     .filter(isObject)
-    .map((e) => ({ name: text(e.name, 80), risk: text(e.risk, 12), reason: text(e.reason, 200) }));
+    .map((e) => ({ name: text(e.name, 80), risk: text(e.risk, 12), reason: text(e.reason, 300), trust: trustOf(e.trust), stars: reputationOf(e)?.stars ?? null }));
   return {
     id,
     status: status as OfferStatus,
@@ -143,6 +175,7 @@ function offerOf(record: Record<string, unknown>, progress: ProgressView | null)
     repetitions: Math.max(1, Math.min(50, num(record.repetitions) ?? 3)),
     candidates,
     excluded,
+    minTrust: trustOf(record.min_trust),
     estimateUsd: num(estimate.approx_total_usd),
     estimateRuns: num(estimate.runs),
     measuredUsd: num(record.measured_cost_usd),
@@ -346,6 +379,7 @@ export function readResult(dataDir: string, offerId: string): ResultView | Compa
       verdict,
       pValue: num(comparison?.p_value),
       adopt: candidate?.adopt ?? [],
+      reputation: kind === 'baseline' ? null : (candidate?.reputation ?? null),
     });
   }
   if (arms.length === 0) return { error: 'broken' };

@@ -52,3 +52,43 @@ export function takeaway(result, t) {
   const counts = result.arms.map((a) => a.attempts.length).filter((n) => n > 0);
   return [t.takeNoWinner(Math.min(...counts)), t.takeLook(design), rec];
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Reputation of a repository: "★ 1.2k · updated 2 weeks ago · MIT · Established"
+
+/** 999 -> "999", 1234 -> "1.2k", 12500 -> "13k", 1500000 -> "1.5M". */
+export function starsText(n) {
+  if (n < 1000) return String(n);
+  if (n < 10_000) return `${(Math.floor(n / 100) / 10).toString()}k`;
+  if (n < 999_500) return `${Math.round(n / 1000)}k`;
+  return `${(Math.round(n / 100_000) / 10).toString()}M`;
+}
+
+const DAY = 86_400_000;
+
+/** How long ago, in the language's own words ("2 weeks ago", "hace 2 semanas"); `today` for under a day or a date ahead. */
+export function agoText(ms, now, lang, today) {
+  const days = Math.floor((now - ms) / DAY);
+  if (days < 1) return today;
+  const format = new Intl.RelativeTimeFormat(lang === 'es' ? 'es' : 'en', { numeric: 'always' });
+  if (days < 14) return format.format(-days, 'day');
+  if (days < 60) return format.format(-Math.floor(days / 7), 'week');
+  if (days < 730) return format.format(-Math.floor(days / 30), 'month');
+  return format.format(-Math.floor(days / 365), 'year');
+}
+
+/**
+ * The parts of the reputation line, in order, each one only when it is known; `w` holds the words of the language
+ * (`w.rep`). Returns [] for no reputation at all (older plugin), so nothing is drawn.
+ */
+export function reputationParts(rep, now, lang, w) {
+  if (rep === null || rep === undefined) return [];
+  const parts = [];
+  if (rep.stars !== null) parts.push(`★ ${starsText(rep.stars)}`);
+  if (rep.pushedMs !== null) parts.push(w.updated(agoText(rep.pushedMs, now, lang, w.today)));
+  if (rep.license !== null) parts.push(rep.license);
+  if (parts.length === 0) parts.push(w.noData);
+  return parts;
+}
+
+export const reputationLine = (rep, now, lang, w) => [...reputationParts(rep, now, lang, w), ...(rep === null || rep === undefined ? [] : [w.trust[rep.trust]])].join(' · ');
