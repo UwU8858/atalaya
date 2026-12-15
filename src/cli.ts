@@ -92,6 +92,8 @@ export function parseArgs(argv: readonly string[]): CliOptions | { readonly erro
       port = parsed;
     } else return { error: `Unknown option: ${arg}` };
   }
+  // The demo uses invented data only: it never reads a real data folder or runs a real plugin.
+  if (demo && ctDir !== null) return { error: '--ct-dir cannot be used with --demo (the demo uses invented data and never runs a real plugin)' };
   return { port, demo, onlyUnder, folders, viewOnly, ctDir, budgetPerRun, open, help, version };
 }
 
@@ -121,7 +123,8 @@ export async function main(argv: readonly string[]): Promise<number> {
     return 0;
   }
   const envDir = process.env.CT_JOURNAL_DIR;
-  const dataDirFromEnv = envDir !== undefined && path.isAbsolute(envDir) ? envDir : undefined;
+  // In demo mode the environment is ignored on purpose: CT_JOURNAL_DIR and CT_CLAUDE_BIN point at real things.
+  const dataDirFromEnv = !parsed.demo && envDir !== undefined && path.isAbsolute(envDir) ? envDir : undefined;
   if (parsed.ctDir !== null && !parsed.demo && findPlugin(homedir(), parsed.ctDir) === null) {
     console.error(`atalaya: --ct-dir ${parsed.ctDir} does not look like the critical-thinking plugin (scripts/offer.py is missing).`);
     return 2;
@@ -139,7 +142,7 @@ export async function main(argv: readonly string[]): Promise<number> {
         ...(parsed.ctDir === null ? {} : { ctDir: parsed.ctDir }),
         budgetPerRun: parsed.budgetPerRun,
         ...(dataDirFromEnv === undefined ? {} : { dataDir: dataDirFromEnv }),
-        ...(process.env.CT_CLAUDE_BIN === undefined || process.env.CT_CLAUDE_BIN === '' ? {} : { claudeBin: process.env.CT_CLAUDE_BIN }),
+        ...(parsed.demo || process.env.CT_CLAUDE_BIN === undefined || process.env.CT_CLAUDE_BIN === '' ? {} : { claudeBin: process.env.CT_CLAUDE_BIN }),
       },
       ...(parsed.onlyUnder === null ? {} : { onlyUnder: parsed.onlyUnder }),
     });

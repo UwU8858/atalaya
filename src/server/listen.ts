@@ -121,7 +121,9 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
   });
   // Compare: invented data in demo mode (a private temporary folder), else the plugin's own folder.
   const home = options.home ?? homedir();
-  const demoCompare: DemoCompare | null = source.demo && options.compare?.dataDir === undefined ? createDemoCompare() : null;
+  // In demo mode ONLY invented data is used: a data folder, a plugin or a `claude` given in the options (or the
+  // environment) is ignored, so the demo can never read real data or run, and spend on, the real plugin.
+  const demoCompare: DemoCompare | null = source.demo ? createDemoCompare() : null;
   const compareDataDir = demoCompare?.dataDir ?? options.compare?.dataDir ?? path.join(home, '.critical-thinking');
   const ctDir = demoCompare === null ? findPlugin(home, options.compare?.ctDir) : null;
   if (demoCompare === null && ctDir === null && options.compare?.actions === undefined) {
@@ -136,10 +138,11 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
   // An older plugin (before 0.3.1) does not take the cap: it runs without it and the page says so.
   const budgetPerRun = ctDir !== null && !acceptsBudget(ctDir) ? null : wantedBudget;
   const actions =
-    options.compare?.actions !== undefined
-      ? options.compare.actions
-      : (demoCompare?.actions ??
-        (ctDir === null
+    demoCompare !== null
+      ? demoCompare.actions
+      : options.compare?.actions !== undefined
+        ? options.compare.actions
+        : ctDir === null
           ? null
           : pluginActions({
               ctDir,
@@ -147,7 +150,7 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
               budgetPerRun,
               ...(options.compare?.claudeBin === undefined ? {} : { claudeBin: options.compare.claudeBin }),
               ...(options.compare?.timeoutMs === undefined ? {} : { timeoutMs: options.compare.timeoutMs }),
-            })));
+            });
   const compare = new CompareService({
     dataDir: compareDataDir,
     actions,
