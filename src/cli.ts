@@ -1,11 +1,11 @@
 // The `atalaya` command: starts the server, prints the link and opens the browser.
 //   atalaya [--port <n>] [--demo] [--folder <dir>]... [--view-only] [--no-open] [--help] [--version]
-import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { stateDirectory } from '../plugin/hooks/protocol.ts';
 import { FolderConfigError } from './actions/folders.ts';
+import { openBrowser, type LaunchedBrowser } from './util/open-browser.ts';
 import { packageRoot } from './util/root.ts';
 import { DEFAULT_PORT, parsePort } from './server/config.ts';
 import { startServer } from './server/listen.ts';
@@ -82,20 +82,6 @@ function readVersion(): string {
   }
 }
 
-/**
- * Opens the link in the default browser. Best effort: when it fails the link is already printed.
- * Note: the link (with its one-time key) is visible in the process list for a moment; use --no-open
- * on a shared machine.
- */
-function openBrowser(url: string): void {
-  const wsl = process.env.WSL_DISTRO_NAME !== undefined;
-  const [command, args]: [string, string[]] =
-    process.platform === 'darwin' ? ['open', [url]] : wsl ? ['wslview', [url]] : ['xdg-open', [url]];
-  const child = execFile(command, args, { timeout: 5_000 }, () => undefined);
-  child.on('error', () => undefined);
-  child.unref();
-}
-
 export async function main(argv: readonly string[]): Promise<number> {
   const parsed = parseArgs(argv);
   if ('error' in parsed) {
@@ -138,7 +124,8 @@ export async function main(argv: readonly string[]): Promise<number> {
     console.log('Without it Atalaya still shows your terminals, but cannot answer them.\n');
   }
   console.log('Press Ctrl+C to stop.');
-  if (parsed.open) openBrowser(server.url);
+  // The key never goes on a command line: the browser opens a private file that redirects to the link.
+  const launched: LaunchedBrowser = parsed.open ? openBrowser(server.url) : { cleanup: () => undefined };
 
   await new Promise<void>((resolve) => {
     const stop = (): void => {
@@ -147,6 +134,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     process.once('SIGINT', stop);
     process.once('SIGTERM', stop);
   });
+  launched.cleanup();
   await server.close();
   return 0;
 }
