@@ -95,7 +95,7 @@ describe('FlowTracker: three subagents', () => {
     assert.equal(tr.hasLiveWork(t.SID), false);
   });
 
-  it('knows a subagent that was already running when the terminal was first seen', async () => {
+  it('knows a subagent that was already running when the terminal was first seen', () => {
     const claude = t.fakeClaude(root);
     claude.write(`${t.SID}.jsonl`, t.userPrompt(t.T0, 'start') + t.agentLaunch(Date.now(), 'toolu_1', 'Old task') + t.agentLaunched(Date.now(), 'toolu_1', 'a1111'));
     claude.write(`${t.SID}/subagents/agent-a1111.meta.json`, t.agentMeta('Old task', { toolUseId: 'toolu_1' }));
@@ -161,7 +161,7 @@ describe('FlowTracker: care', () => {
     assert.deepEqual(tr.snapshot(), {});
   });
 
-  it('survives garbage: broken json, a truncated line, a folder named like an agent', async () => {
+  it('survives garbage: broken json, a truncated line, a folder named like an agent', () => {
     const claude = t.fakeClaude(root);
     claude.write(`${t.SID}.jsonl`, 'not json\n{"type":"assistant","mess');
     claude.write(`${t.SID}/subagents/agent-a1111.meta.json`, '{broken');

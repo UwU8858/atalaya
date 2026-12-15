@@ -12,8 +12,8 @@ describe('parseTranscriptLine', () => {
       { type: 'launch', toolUseId: 'toolu_01', kind: 'agent', label: 'Check the docs', model: 'haiku', ts: t.T0 },
     ]);
     const [launched] = parse(t.agentLaunched(t.T0 + 1, 'toolu_01', 'a1111'));
-    assert.equal(launched?.type, 'tool_result');
-    assert.deepEqual(launched?.type === 'tool_result' ? launched.result : null, { status: 'async_launched', agentId: 'a1111', runId: null, taskId: null, workflowName: null, taskType: null });
+    assert.ok(launched?.type === 'tool_result');
+    assert.deepEqual(launched.result, { status: 'async_launched', agentId: 'a1111', runId: null, taskId: null, workflowName: null, taskType: null });
     assert.deepEqual(parse(t.taskNotification(t.T0 + 9, 'a1111', 'toolu_01', 'completed', 'Agent "x" finished')), [
       { type: 'notification', taskId: 'a1111', toolUseId: 'toolu_01', status: 'completed', summary: 'Agent "x" finished', ts: t.T0 + 9 },
     ]);
@@ -78,9 +78,10 @@ describe('meta, journal and run summary', () => {
 
   it('reads the summary of a finished run with the exact time of each agent', () => {
     const summary = parseRunSummary(t.runSummary('wf_x', 'completed', [{ agentId: 'a1', label: 'say-1', state: 'done', startedAt: t.T0 + 100, durationMs: 900 }], t.T0));
-    assert.equal(summary?.state, 'done');
-    assert.equal(summary?.endedMs, t.T0 + 3000);
-    assert.deepEqual(summary?.agents.map((a) => [a.agentId, a.state, a.durationMs]), [['a1', 'done', 900]]);
+    assert.ok(summary);
+    assert.equal(summary.state, 'done');
+    assert.equal(summary.endedMs, t.T0 + 3000);
+    assert.deepEqual(summary.agents.map((a) => [a.agentId, a.state, a.durationMs]), [['a1', 'done', 900]]);
     assert.equal(parseRunSummary('{"status":"completed"}'), null);
   });
 

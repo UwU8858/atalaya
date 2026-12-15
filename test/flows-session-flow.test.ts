@@ -34,8 +34,8 @@ describe('SessionFlow: background subagents', () => {
       ['a2', 'subagent', 'working', 'session'],
       ['a3', 'subagent', 'working', 'session'],
     ]);
-    assert.equal(nodes[1]?.label, 'Read the docs');
-    assert.equal(nodes[1]?.model, 'haiku');
+    assert.equal(nodes.find((n) => n.id === 'a1')?.label, 'Read the docs');
+    assert.equal(nodes.find((n) => n.id === 'a1')?.model, 'haiku');
     assert.equal(flow.hasLiveWork(ctx(t.T0 + 20, 'ready')), true, 'a running subagent is work even if the main turn ended');
 
     flow.applyMain(rows(
@@ -55,9 +55,10 @@ describe('SessionFlow: background subagents', () => {
     assert.equal(stateOf(flow.nodes(ctx(t.T0 + 1_000)), 'a1'), 'working');
     flow.applyAgentMeta('a1', null, meta(t.agentMeta('Run the tests', { finished: true })), { birthMs: t.T0, mtimeMs: t.T0 + 4_000 });
     const node = flow.nodes(ctx(t.T0 + 5_000)).find((n) => n.id === 'a1');
-    assert.equal(node?.state, 'done');
-    assert.equal(node?.endedMs, t.T0 + 4_000);
-    assert.equal(node?.startedMs, t.T0);
+    assert.ok(node);
+    assert.equal(node.state, 'done');
+    assert.equal(node.endedMs, t.T0 + 4_000);
+    assert.equal(node.startedMs, t.T0);
   });
 
   it('a notification that arrives before its launch is kept and applied when the launch is seen', () => {
