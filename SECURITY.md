@@ -51,7 +51,10 @@ What Atalaya does **not** try to resist (see the next section): anything that al
   are open at once (50, 10 per terminal), but it does not tell your own terminals apart from each other beyond their id.
 - **Opening terminals** is off unless you pass `--folder`, only works inside those folders, never takes your home
   folder, and always starts the new terminal in `default` permission mode. You are trusting the task text you type.
-<!-- TODO(owner): A5 was named as an accepted risk in the review, but its text is not in this repository. Write it here. -->
+- **Accepted risk: a manipulated agent running as you.** If an agent is tricked by prompt injection, it runs with your
+  user's rights, so it can read the hook token, invent events or try to approve its own requests. Atalaya cannot fully
+  prevent that: anything that runs as you can read your files. It limits the damage: the panel only answers a request
+  that a live hook made, only once, and shows it on screen. Run agents you do not trust in a separate user or container.
 
 ## What depends on parts of Claude Code that are not documented
 
