@@ -62,4 +62,29 @@ describe('scan-personal', () => {
     const result = scan({ LICENSE: `Copyright ${'Santi' + 'ago Guardado Cabral'}\n` });
     assert.equal(result.status, 0, result.out);
   });
+
+  describe('the per-line exception', () => {
+    const header = '-----BEGIN RSA PRIVATE KEY-----';
+    it('exempts only the named rule on that line', () => {
+      const result = scan({ 'x.ts': `const h = '${header}'; // scan-personal-allow: secret (invented header for a test)\n` });
+      assert.equal(result.status, 0, result.out);
+    });
+    it('does not exempt other lines', () => {
+      const result = scan({ 'x.ts': `const a = '${header}'; // scan-personal-allow: secret (invented header for a test)\nconst b = '${header}';\n` });
+      assert.equal(result.status, 1, result.out);
+      assert.match(result.out, /x\.ts:2: \[secret\]/);
+    });
+    it('does not exempt a different rule on the same line', () => {
+      const result = scan({ 'x.ts': `const h = '${header}'; // someone@gmail.com scan-personal-allow: secret (invented header)\n` });
+      assert.equal(result.status, 1, result.out);
+      assert.match(result.out, /\[email\]/);
+      assert.doesNotMatch(result.out, /\[secret\]/);
+    });
+    it('is worthless without a reason', () => {
+      for (const tail of ['// scan-personal-allow: secret', '// scan-personal-allow: secret ()', '// scan-personal-allow: secret (  )']) {
+        const result = scan({ 'x.ts': `const h = '${header}'; ${tail}\n` });
+        assert.equal(result.status, 1, `${tail}: ${result.out}`);
+      }
+    });
+  });
 });

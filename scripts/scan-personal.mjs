@@ -54,12 +54,13 @@ const SECRET_RULES = [
 ];
 
 /** Files that are never scanned. */
-// test/hooks-incomplete-approval.test.ts holds a fake private-key header on purpose: it is the attack the test replays.
-const SKIP_FILES = new Set([
-  'scripts/scan-personal.mjs',
-  'test/scan-personal.test.ts',
-  'test/hooks-incomplete-approval.test.ts',
-]);
+const SKIP_FILES = new Set(['scripts/scan-personal.mjs', 'test/scan-personal.test.ts']);
+
+/**
+ * A line may exempt ONE rule with a trailing comment: `// scan-personal-allow: secret (reason)`. Only the named rule
+ * is exempt, only on that line, and the reason in parentheses is required (a comment without one exempts nothing).
+ */
+const ALLOW_RE = /scan-personal-allow:\s*([a-z-]+)\s*\(([^)]*\S[^)]*)\)\s*$/;
 /** Generated files: only paths, e-mails and secrets are checked (their hashes can look like words). */
 const GENERATED_FILES = new Set(['package-lock.json']);
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'coverage']);
@@ -93,12 +94,16 @@ function walk(base, relative) {
 
 const findings = [];
 
-function report(file, line, rule, text) {
+function reportFinding(file, line, rule, text) {
   const excerpt = text.trim().slice(0, 100);
   findings.push(`${file}:${String(line)}: [${rule}] ${excerpt}`);
 }
 
 function scanLine(file, number, rawLine, generated) {
+  const allowed = ALLOW_RE.exec(rawLine)?.[1];
+  const report = (f, n, rule, t) => {
+    if (rule !== allowed) reportFinding(f, n, rule, t);
+  };
   const line = rawLine.split(AUTHOR).join('');
   for (const { id, re } of PATH_RULES) {
     if (re.test(line)) {
