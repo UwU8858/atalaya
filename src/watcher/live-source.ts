@@ -76,7 +76,7 @@ export function createLiveSource(options: LiveOptions = {}): LiveSource {
       const list = new Terminals({
         now,
         gitInfo: (cwd) => git.read(cwd),
-        facts: { hasLiveWork: (sid) => flowTracker.hasLiveWork(sid), terminalLine: (sid) => flowTracker.terminalLine(sid) },
+        facts: { hasLiveWork: (sid) => flowTracker.hasLiveWork(sid), terminalLine: (sid, state) => flowTracker.terminalLine(sid, state) },
         onChange: (event) => {
           onChange(event);
           if (event.removed === true) return;

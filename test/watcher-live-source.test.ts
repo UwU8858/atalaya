@@ -75,6 +75,22 @@ describe('createLiveSource', () => {
     assert.ok((source.lookoutStats()?.queries ?? 0) >= 1);
   });
 
+  it('shows what a waiting terminal waits for, from the first look', async () => {
+    const claude = t.fakeClaude(root);
+    claude.write(`${t.SID}.jsonl`, t.userPrompt(Date.now(), 'go') + t.assistantToolUse(Date.now(), 'toolu_w', 'Write', { file_path: '/work/x' }));
+    claude.write(`${t.SID}/subagents/agent-a1111.meta.json`, t.agentMeta('Helper'));
+    canned([{ ...(entry('waiting')), waitingFor: 'permission prompt', state: 'blocked' }]);
+    const flows: FlowEvent[] = [];
+    const source = createLiveSource({ home: root, claudeDir: claude.claudeDir, claudeExecutable: fakeClaudePath, timings: { groupMs: 10 } });
+    stop = () => {
+      source.stop();
+    };
+    source.start(() => undefined, (e) => flows.push(e));
+    await sleep(500);
+    assert.deepEqual(source.terminals().map((x) => [x.state, x.lastLine]), [['needs_permission', 'Waiting for permission to use Write']]);
+    assert.equal(flows.at(-1)?.nodes[0]?.state, 'needs_permission', 'the root of the tree shows the terminal state');
+  });
+
   it('works through the HTTP snapshot: terminals, flows and health', async () => {
     const claude = t.fakeClaude(root);
     claude.write(`${t.SID}.jsonl`, t.userPrompt(Date.now(), 'go'));

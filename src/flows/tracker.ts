@@ -38,6 +38,9 @@ export interface TrackerOptions {
 export interface TrackedSession {
   readonly sid: string;
   readonly cwd: string | null;
+  /** The terminal's name and state as the list shows them (the root of the tree shows them). */
+  readonly name?: string;
+  readonly state?: TerminalState;
 }
 
 interface Tracked {
@@ -119,6 +122,8 @@ export class FlowTracker {
         this.#sessions.set(s.sid, t);
         added = true;
       }
+      t.name = s.name ?? t.name;
+      t.state = s.state ?? t.state;
       if (t.projectDir === null) {
         t.projectDir = this.#findProjectDir(t);
         if (t.projectDir !== null) added = true;
@@ -128,6 +133,7 @@ export class FlowTracker {
       for (const t of this.#sessions.values()) if (t.projectDir !== null && t.main === null) this.#scan(t);
       this.#refreshWatches();
     }
+    for (const t of this.#sessions.values()) this.#publish(t, false);
   }
 
   /** The terminal's name and state (the root of the tree shows them; a waiting tool means "asks permission"). */
@@ -145,9 +151,9 @@ export class FlowTracker {
     return t !== undefined && t.flow.hasLiveWork(this.#context(t));
   }
 
-  terminalLine(sid: string): string | null {
+  terminalLine(sid: string, state?: TerminalState): string | null {
     const t = this.#sessions.get(sid);
-    return t === undefined ? null : t.flow.terminalLine(t.state, this.#now());
+    return t === undefined ? null : t.flow.terminalLine(state ?? t.state, this.#now());
   }
 
   /** Every tree, by session id (for the snapshot). */

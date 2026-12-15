@@ -18,7 +18,8 @@ import { normalizedStatus, type RegistryEntry } from './registry.ts';
 /** What the terminal list needs to know from the transcripts. */
 export interface TranscriptFacts {
   hasLiveWork(sid: string): boolean;
-  terminalLine(sid: string): string | null;
+  /** One line about what the terminal is doing, given the state it is in now. */
+  terminalLine(sid: string, state: TerminalState): string | null;
   /** A hook said the permission being asked is a plan approval (the hooks arrive in a later stage). */
   planPending?(sid: string): boolean;
 }
@@ -135,8 +136,8 @@ export class Terminals {
   }
 
   /** Sessions to follow in the transcripts. */
-  sessions(): { readonly sid: string; readonly cwd: string | null }[] {
-    return [...this.#records.values()].map((rec) => ({ sid: rec.sid, cwd: rec.cwd }));
+  sessions(): { readonly sid: string; readonly cwd: string | null; readonly name: string; readonly state: TerminalState }[] {
+    return [...this.#records.values()].map((rec) => ({ sid: rec.sid, cwd: rec.cwd, name: this.#view(rec).name, state: rec.state }));
   }
 
   /** Processes to check for being alive without asking `claude`. */
@@ -204,7 +205,7 @@ export class Terminals {
       branch: git.branch,
       state: rec.state,
       sinceMs: rec.since,
-      lastLine: this.#o.facts.terminalLine(rec.sid),
+      lastLine: this.#o.facts.terminalLine(rec.sid, rec.state),
     };
   }
 
