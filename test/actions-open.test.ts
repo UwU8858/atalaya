@@ -26,7 +26,7 @@ const NEW_SESSION = {
   cwd: '',
   kind: 'background',
   startedAt: 2,
-  sessionId: 'bbbbbbbb-1111-4222-8333-444444444444',
+  sessionId: '33333333-3333-4333-8333-333333333333',
   name: 'docs-fix',
   status: 'busy',
 };

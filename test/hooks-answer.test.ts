@@ -206,7 +206,7 @@ describe('the first answer wins', () => {
     const hook = runHook('permission', { stateDir: hs.stateDir, stdin: permissionStdin('Bash', BASH) });
     await openWaitId(hs);
     await runHook('session-start', { stateDir: hs.stateDir, stdin: JSON.stringify({ session_id: SID }) }).exit;
-    await runHook('stop', { stateDir: hs.stateDir, stdin: JSON.stringify({ session_id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee' }) }).exit;
+    await runHook('stop', { stateDir: hs.stateDir, stdin: JSON.stringify({ session_id: '22222222-2222-4222-8222-222222222222' }) }).exit;
     await sleep(100);
     assert.equal(hs.server.ctx.waits.open, 1);
     hook.child.kill();

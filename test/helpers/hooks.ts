@@ -8,8 +8,8 @@ import type { StateSource } from '../../src/server/source.ts';
 import { startServer, type RunningServer, type StartOptions } from '../../src/server/listen.ts';
 import { login, pageHeaders, raw, type LoggedIn, type Reply } from './http.ts';
 
-export const SID = '0f1e2d3c-4b5a-4968-8776-655443322110';
-export const SID2 = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+export const SID = '11111111-1111-4111-8111-111111111111';
+export const SID2 = '22222222-2222-4222-8222-222222222222';
 
 export const CLIENT = path.resolve(import.meta.dirname, '..', '..', 'plugin', 'hooks', 'client.ts');
 export const RUN_SH = path.resolve(import.meta.dirname, '..', '..', 'plugin', 'hooks', 'run.sh');

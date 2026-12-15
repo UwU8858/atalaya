@@ -6,9 +6,10 @@ ones that are waiting for you, and open a new one.
 > Atalaya is an independent open source project. It is **not** an official Anthropic product and is
 > not affiliated with or endorsed by Anthropic. "Claude" and "Claude Code" are trademarks of Anthropic.
 
-**Status: work in progress (v0.0.x).** The secure local server, the demo mode, the live terminal list
-and the live flow tree (subagents and workflows) exist. Answering, opening terminals and the final
-interface are still being built. A complete README comes with the first release.
+**Status: work in progress (v0.0.x).** The secure local server, the demo mode, the live terminal list,
+the live flow tree (subagents and workflows), answering permissions, questions and plans, and opening
+terminals exist. The final interface is still being built (the page you get today is a provisional one).
+A complete README comes with the first release.
 
 ## Try the demo
 
@@ -40,6 +41,53 @@ promise. The session registry, the transcript layout (`subagents/`, `workflows/`
 reads them tolerantly (what it does not understand is ignored, or shown as `unknown`) and its contract tests
 use invented files in the shape written by Claude Code 2.1.347, the version it was tried with.
 
+Answering and opening depend on things Claude Code does not document either, all seen in 2.1.347:
+
+- the hook's environment (`CLAUDE_CODE_SESSION_ID`, `CLAUDE_PID`, `CLAUDE_CODE_ENTRYPOINT`) and that hooks run through `/bin/sh -c`;
+- that, when you answer in the terminal first, Claude Code **does not stop** the permission hook (it keeps running to its
+  timeout). Atalaya notices because the terminal's state leaves "waiting for you" and lets the hook go by itself;
+- the answers it prints: `allow` with `updatedInput` carrying `answers` for `AskUserQuestion`, `allow` with the same
+  `updatedInput` for `ExitPlanMode`, and `deny` with a message to ask for changes to a plan;
+- the output of `claude --bg` (`backgrounded · <id8> · <name>`) and the words "Workspace not trusted";
+- that a terminal opened with `--bg` still reads the plugin and `$ATALAYA_STATE_DIR`.
+
+## Answer your terminals from the dashboard
+
+Answering needs the **Atalaya plugin**, which is just five hooks and does nothing when Atalaya is not running.
+It does not edit your `settings.json`. Load it in the terminals you want to answer from:
+
+```sh
+claude --plugin-dir /path/to/atalaya/plugin     # `npm start` prints the exact line
+```
+
+- A permission, a question (`AskUserQuestion`) or a plan (`ExitPlanMode`) that a terminal asks shows up on the page. You
+  answer on the page or in the terminal: **the first answer wins**, and a late one is turned away (409).
+- The page can only allow **once**, deny (with a reason), answer the options a question brings, approve a plan or ask
+  for changes. There is no "always allow", no permission mode and no auto mode, and approving a plan never changes the
+  mode of the terminal.
+- **With Atalaya off, the terminal is untouched.** Each hook first looks for a socket in `~/.local/state/atalaya/run/`
+  (or `$ATALAYA_STATE_DIR`); if there is none it exits 0 in about 4 ms, prints nothing and writes nothing to stderr. It
+  also fails open on a stale socket, a wrong token, unreadable input, a cut connection, or a Node older than 24.
+  `ATALAYA_HOOKS=off` switches the hooks off for one terminal.
+- The hooks talk to Atalaya over a Unix socket in a folder only you can enter (mode 700, socket and token file 600). The
+  token is new at every start. Nothing the prompt or the tool input says leaves the terminal, except for the
+  permission being asked (shown on the page, with secrets masked and the text cut to 2 KB). The three notices
+  (`SessionStart`, `UserPromptSubmit`, `Stop`) and `SessionEnd` send only the session id and the name of the event.
+- `--view-only` switches all of it off: no socket, no answering, no new terminals.
+
+## Open a terminal
+
+```sh
+npm start -- --folder /some/projects --folder /other/place
+```
+
+Only inside the folders you list. The page sends an opaque folder id and, optionally, a relative sub-folder; Atalaya
+resolves the **real** path and refuses `..`, a link that leaves the folder, absolute paths, and your home folder (it
+will not even start with a folder that is or contains `$HOME`). It then runs `claude --bg -n <name> --permission-mode
+default -- "Task: <task>"` with that folder as the working folder: no shell, the task is always the last argument, and the
+new terminal is born in `default` mode. If Claude Code does not trust the folder yet, Atalaya says so and does not accept
+the question for you: open that folder once with `claude`. The new terminal shows up in the list within seconds.
+
 ## Security in one paragraph
 
 Atalaya listens on `127.0.0.1` only and has no option to listen anywhere else. Every start draws a new
@@ -68,3 +116,13 @@ Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 ## Measured (E2 and E3)
 
 Real run, Claude Code 2.1.347, haiku, 5 terminals started together, one with 3 background subagents (`--only-under` a scratch folder). CPU of the watcher: 0.36 s of its own plus 1.68 s of the `claude agents` children over 218 s, about 0.9 % of one core (limit 5 %). Latency from the transcript timestamp to the flow event: a subagent shows up in 0.4 to 1.0 s and ends in its right state (done) 0.15 to 0.25 s after it finishes (limit 2 s).
+
+
+## Measured (E4 and E5)
+
+Real run, Claude Code 2.1.347, haiku, a plugin loaded with `--plugin-dir`, in scratch folders. Answering from the page
+let a Bash command, a question (AskUserQuestion) and a plan run in an interactive terminal and a permission in a terminal
+opened by Atalaya (`claude --bg`); the terminal's own dialog closed and Claude Code went on. When the terminal was answered
+first, the wait closed within a second, the hook process was gone and the late answer from the page was a 409. With
+Atalaya stopped (or killed, leaving a stale socket) the terminal showed no error. The guard of a hook with Atalaya off
+takes about 4 ms. A folder that was never trusted was reported as such, and `..`, a link out and `$HOME` were refused.
