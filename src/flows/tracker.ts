@@ -20,6 +20,8 @@ const AGENT_TAIL_BYTES = 256 * 1024;
 const MAX_JSON_BYTES = 256 * 1024;
 const MAX_WALK_DEPTH = 5;
 const MAX_AGENT_FILES = 400;
+const FIND_EVERY_MS = 300;
+const FIND_FOR_MS = 2 * 60_000;
 const SKIP_DIRS = new Set(['memory', 'tool-results']);
 
 export interface TrackerOptions {
@@ -56,6 +58,8 @@ interface Tracked {
   readonly seen: Map<string, string>;
   nodesSig: string;
   sessionSig: string;
+  /** When we first heard of the session (a transcript that does not exist yet is looked for only for a while). */
+  readonly since: number;
 }
 
 /** Claude Code names a project folder after the working folder: every character that is not a letter or digit becomes "-". */
@@ -69,6 +73,7 @@ export class FlowTracker {
   readonly #sessions = new Map<string, Tracked>();
   readonly #watcher: TranscriptWatcher;
   #timer: NodeJS.Timeout | null = null;
+  #findTimer: NodeJS.Timeout | null = null;
   #folderListing: { readonly at: number; readonly names: readonly string[] } | null = null;
 
   constructor(options: TrackerOptions) {
@@ -118,7 +123,7 @@ export class FlowTracker {
       if (!isSessionId(s.sid)) continue;
       let t = this.#sessions.get(s.sid);
       if (t === undefined) {
-        t = { sid: s.sid, cwd: s.cwd, flow: new SessionFlow(), projectDir: null, name: 'terminal', state: 'unknown', main: null, readers: new Map(), seen: new Map(), nodesSig: '[]', sessionSig: '' };
+        t = { sid: s.sid, cwd: s.cwd, flow: new SessionFlow(), projectDir: null, name: 'terminal', state: 'unknown', main: null, readers: new Map(), seen: new Map(), nodesSig: '[]', sessionSig: '', since: this.#now() };
         this.#sessions.set(s.sid, t);
         added = true;
       }
@@ -134,6 +139,32 @@ export class FlowTracker {
       this.#refreshWatches();
     }
     for (const t of this.#sessions.values()) this.#publish(t, false);
+    this.#armFind();
+  }
+
+  /**
+   * A session seen before its transcript exists (a terminal that just started) is looked for again soon: Claude
+   * Code creates the file with the first message, and waiting for the next question or the slow rescan would
+   * show its subagents tens of seconds late. Cheap: one `existsSync` per waiting session, for a short while.
+   */
+  #armFind(): void {
+    if (this.#findTimer !== null) return;
+    const waiting = [...this.#sessions.values()].some((t) => t.projectDir === null && this.#now() - t.since < FIND_FOR_MS);
+    if (!waiting) return;
+    this.#findTimer = setTimeout(() => {
+      this.#findTimer = null;
+      let found = false;
+      for (const t of this.#sessions.values()) {
+        if (t.projectDir !== null || this.#now() - t.since >= FIND_FOR_MS) continue;
+        t.projectDir = this.#findProjectDir(t);
+        if (t.projectDir === null) continue;
+        found = true;
+        this.#scan(t);
+      }
+      if (found) this.#refreshWatches();
+      this.#armFind();
+    }, FIND_EVERY_MS);
+    this.#findTimer.unref();
   }
 
   /** The terminal's name and state (the root of the tree shows them; a waiting tool means "asks permission"). */
@@ -169,6 +200,8 @@ export class FlowTracker {
   close(): void {
     if (this.#timer !== null) clearInterval(this.#timer);
     this.#timer = null;
+    if (this.#findTimer !== null) clearTimeout(this.#findTimer);
+    this.#findTimer = null;
     this.#watcher.close();
     this.#sessions.clear();
   }

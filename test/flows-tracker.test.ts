@@ -186,4 +186,15 @@ describe('FlowTracker: care', () => {
     await waitFor(() => ids('subagent').length === 1);
     assert.equal(tr.terminalLine(t.SID), 'hello there');
   });
+
+  it('a terminal seen before its transcript exists shows its subagents without another look (a burst of new terminals)', async () => {
+    const claude = t.fakeClaude(root);
+    const tr = start(claude.claudeDir);
+    tr.track([{ sid: t.SID, cwd: '/work/demo' }]); // the one and only look: the file does not exist yet
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    claude.write(`${t.SID}.jsonl`, t.userPrompt(t.T0, 'hi') + t.assistantText(Date.now(), 'hello there'));
+    claude.write(`${t.SID}/subagents/agent-a1111.meta.json`, t.agentMeta('Late'));
+    const took = await waitFor(() => ids('subagent').length === 1, 2_000);
+    assert.ok(took < 2_000, `took ${String(Math.round(took))} ms`);
+  });
 });
