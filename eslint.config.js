@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint';
 import { atalayaRules } from './eslint.rules.ts';
 
 export default defineConfig(
-  globalIgnores(['**/node_modules/', '**/dist/', 'coverage/', '**/test-results/']),
+  globalIgnores(['**/node_modules/', '**/dist/', 'plugin/hooks/*.js', 'coverage/', '**/test-results/']),
   {
     files: ['**/*.{ts,tsx,js,mjs}'],
     extends: [js.configs.recommended, tseslint.configs.strictTypeChecked],
@@ -29,6 +29,10 @@ export default defineConfig(
     files: ['**/*.{js,mjs}'],
     extends: [tseslint.configs.disableTypeChecked],
     languageOptions: { globals: { process: 'readonly', console: 'readonly' } },
+  },
+  {
+    files: ['scripts/**/*.mjs'],
+    languageOptions: { globals: { setTimeout: 'readonly', clearTimeout: 'readonly', URL: 'readonly', fetch: 'readonly' } },
   },
   {
     files: ['web/**/*.js'],

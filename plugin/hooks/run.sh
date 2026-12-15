@@ -10,4 +10,8 @@ case "$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null)" in
   2[4-9]|[3-9][0-9]) ;;
   *) exit 0 ;;
 esac
-exec node --no-warnings "$(dirname "$0")/client.ts" "$@" 2>/dev/null
+# A checkout runs the TypeScript (Node 24 strips the types); the npm package ships only the compiled client.js, because
+# Node will not run TypeScript from inside node_modules.
+D="$(dirname "$0")"
+[ -f "$D/client.ts" ] && C="$D/client.ts" || C="$D/client.js"
+exec node --no-warnings "$C" "$@" 2>/dev/null

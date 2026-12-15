@@ -11,17 +11,25 @@
   "files": [
     "bin",
     "dist",
-    "plugin",
+    "plugin/.claude-plugin",
+    "plugin/hooks/hooks.json",
+    "plugin/hooks/run.sh",
+    "plugin/hooks/client.js",
+    "plugin/hooks/protocol.js",
     "web",
     "LICENSE",
-    "NOTICE"
+    "NOTICE",
+    "SECURITY.md"
   ],
   "engines": {
     "node": ">=24.20.0 <25",
     "npm": ">=11.19.0"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.plugin.json",
+    "prepack": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && npm run build",
+    "prepublishOnly": "npm run verify && npm run check:pack",
+    "check:pack": "node scripts/check-pack.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint --max-warnings 0 .",
     "test": "node scripts/run-tests.mjs",

@@ -96,7 +96,9 @@ the question for you: open that folder once with `claude`. The new terminal show
 Atalaya listens on `127.0.0.1` only and has no option to listen anywhere else. Every start draws a new
 random key that you exchange once for an `HttpOnly`, `SameSite=Strict` cookie. Requests are checked for
 `Host`, `Origin`, `Sec-Fetch-Site` and a CSRF token, there is no CORS, and the page is served with a
-strict Content-Security-Policy and no external resources.
+strict Content-Security-Policy and no external resources. The key is never put on a command line: the browser
+opens a private redirect file (use `--no-open` on a shared machine, or if the browser does not open under WSL).
+See [SECURITY.md](SECURITY.md) for the threat model, the accepted risks and how to report a problem.
 
 ## Development
 
@@ -106,6 +108,9 @@ Requires Node 24 and npm 11.
 npm run verify    # types, lint, tests, personal-data scan and secret scan
 ```
 
+- `npm run check:pack` packs the project, unpacks the tarball inside a `node_modules` folder and runs the CLI and the
+  hook client from there. It runs before every publish (`prepublishOnly`). If your npm configuration has
+  `ignore-scripts=true`, `npm publish` skips the `prepack` build: publish with `npm publish --ignore-scripts=false`.
 - `npm run scan` looks for personal data (user names, home paths, private words, real e-mails,
   session ids, keys) and fails if it finds any.
 - `npm run scan:secrets` runs [gitleaks](https://github.com/gitleaks/gitleaks) when it is installed. It

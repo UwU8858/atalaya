@@ -1,0 +1,13 @@
+{
+  // The two files Claude Code runs for the hooks, compiled next to their .ts. Node refuses to run TypeScript that lives
+  // under node_modules, which is where an npm install puts the plugin, so the package ships these .js files instead.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "plugin/hooks",
+    "rootDir": "plugin/hooks",
+    "sourceMap": false
+  },
+  "include": ["plugin/hooks/client.ts", "plugin/hooks/protocol.ts"],
+  "exclude": []
+}
