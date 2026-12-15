@@ -1,12 +1,10 @@
 // The Compare view: the "found a repository" card, the confirmation before anything is run, the progress, and the
-// result (a scoreboard on top; below it Claude alone as "before" and each candidate as an "after" tab).
+// result (one column per option, Claude alone first; the rows line up so each thing is read from side to side).
 //  - Text is set with textContent only (Trusted Types is on). Diffs and everything else from the plugin's files are text.
 //  - Pages other people's code produced are shown in <iframe sandbox="">: no scripts, no forms, no access to this page.
 //  - The only thing here that spends money is the "run" button of the confirmation dialog.
 import { CMP } from './compare-text.js';
 
-const SLIDER_STEP = 2;
-const SLIDER_BIG = 10;
 const MAX_DIFF_LINES = 1500;
 
 export function createCompare(host) {
@@ -18,9 +16,9 @@ export function createCompare(host) {
   let summary = { pluginFound: true, canRun: true, busyId: null, offers: [], problem: null, lastError: null };
   let open = false;
   let sel = null;
-  let armName = null;
   let attempt = 1;
-  let slider = 50;
+  let colScroll = 0; // where the strip of columns was scrolled to, kept across redraws
+  let pendingScroll = null;
   let signature = '';
   const results = new Map(); // offer id -> ResultView | { error }
   const loading = new Set();
@@ -218,9 +216,8 @@ export function createCompare(host) {
   function show(id) {
     sel = id ?? sel;
     open = true;
-    armName = null;
     attempt = 1;
-    slider = 50;
+    colScroll = 0;
     ensureSelection();
     loadResult();
     host.render();
@@ -274,118 +271,33 @@ export function createCompare(host) {
     return `arm-${Math.max(0, Math.min(i, 3))}`;
   }
 
-  function scoreboard(result) {
-    const t = L();
-    const rows = sorted(result).map((arm, rank) => {
-      const n = arm.attempts.length;
-      const share = n === 0 ? 0 : (arm.successes / n) * 100;
-      const bar = el('span', { class: 'bar-track', 'aria-hidden': 'true' }, el('i', { class: 'bar-fill' }));
-      bar.firstChild.style.width = `${share}%`;
-      const isBase = arm.kind === 'baseline';
-      const name = isBase ? t.claudeAlone : arm.name;
-      const chosen = !isBase && arm.name === armName;
-      const label = isBase
-        ? el('span', { class: `arm ${armClass(result, arm.name)}`, text: name })
-        : el('button', { type: 'button', class: `arm-btn arm ${armClass(result, arm.name)}`, k: `score-${arm.name}`, 'aria-pressed': chosen ? 'true' : 'false', on: { click: () => pickArm(arm.name) }, text: name });
-      return el(
-        'tr',
-        { class: chosen ? 'on' : null },
-        el('td', { class: 'opt-cell' }, el('span', { class: 'rank', text: String(rank + 1) }), label, isBase ? null : el('small', { class: 'muted', text: ` ${t[arm.kind]}` }), el('small', { class: 'only-narrow muted', text: isBase ? t.scan.baseline : (t.scan[arm.risk] ?? arm.risk) })),
-        el('td', {}, bar, el('span', { class: 'num', text: t.workedOf(arm.successes, n) })),
-        el('td', { class: 'hide-narrow', text: secs(arm.meanDurationS) }),
-        el('td', { class: 'hide-narrow', text: arm.meanCostUsd === null ? '–' : money(arm.meanCostUsd) }),
-        el('td', {}, el('span', { class: `verdict v-${arm.verdict}`, text: t.verdict[arm.verdict] })),
-        el('td', { class: 'scan hide-narrow', text: isBase ? t.scan.baseline : (t.scan[arm.risk] ?? arm.risk) }),
-      );
-    });
-    return el(
-      'section',
-      { class: 'panel', 'aria-labelledby': 'score-title' },
-      el('div', { class: 'row1' }, el('h3', { id: 'score-title', class: 'panel-title', text: t.scoreboard }), el('span', { class: 'muted small', text: result.taskKind === 'design' ? t.hintDesign(result.repetitions) : t.hintCode(result.repetitions) })),
-      el(
-        'div',
-        { class: 'table-wrap' },
-        el(
-          'table',
-          { class: 'score' },
-          el('thead', {}, el('tr', {}, el('th', { text: t.colOption }), el('th', { text: t.colWorked }), el('th', { class: 'hide-narrow', text: t.colTime }), el('th', { class: 'hide-narrow', text: t.colCost }), el('th', { text: t.colVerdict }), el('th', { class: 'hide-narrow', text: t.colScan }))),
-          el('tbody', {}, ...rows),
-        ),
-      ),
-    );
-  }
-
-  function pickArm(name) {
-    armName = name;
-    attempt = 1;
-    host.render();
-  }
-
-  // -- before and after
+  // -- the columns: Claude alone first, then each candidate; the rows line up across them (CSS subgrid)
 
   const frameSrc = (art) => `${art.url}?csrf=${encodeURIComponent(host.csrf())}`;
+  const rate = (a) => (a.attempts.length === 0 ? null : a.successes / a.attempts.length);
+  const pct = (value, base) => Math.round(Math.abs((value - base) / base) * 100);
 
-  function pageLayer(att, label, kind) {
-    const layer = el('div', { class: `layer ${kind}` });
-    if (att?.entry) layer.append(el('iframe', { sandbox: '', title: label, src: frameSrc(att.entry), referrerpolicy: 'no-referrer', tabindex: '-1' }));
-    else layer.append(el('p', { class: 'nopage', text: L().noPage }));
-    return layer;
+  // The page a try produced, shown at a fixed desktop width and scaled to fit its column.
+  function pageShot(att, label) {
+    const box = el('div', { class: 'shot' });
+    if (!att?.entry) {
+      box.append(el('p', { class: 'nopage', text: L().noPage }));
+      return box;
+    }
+    const frame = el('iframe', { sandbox: '', title: label, src: frameSrc(att.entry), referrerpolicy: 'no-referrer', tabindex: '-1' });
+    box.append(frame);
+    const fit = () => {
+      const width = box.clientWidth < 420 ? 900 : 1280;
+      box.style.setProperty('--fw', `${width}px`);
+      box.style.setProperty('--fs', String(box.clientWidth / width));
+    };
+    new ResizeObserver(fit).observe(box);
+    return box;
   }
 
-  function clampSlider(v) {
-    return Math.max(0, Math.min(100, v));
-  }
-
-  function slidingStage(beforeAtt, afterAtt, afterName) {
+  function diffBox(att, label) {
     const t = L();
-    const before = pageLayer(beforeAtt, t.before, 'before');
-    const after = pageLayer(afterAtt, t.after(afterName), 'after');
-    const handle = el('div', { class: 'handle', role: 'slider', tabindex: '0', 'aria-label': t.slider, 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-orientation': 'horizontal', k: 'slider' });
-    handle.append(el('span', { class: 'knob', 'aria-hidden': 'true', text: '‹ ›' }));
-    const stage = el('div', { class: 'stage' }, before, after, handle, el('span', { class: 'tag l', text: t.before }), el('span', { class: 'tag r', text: t.after(afterName) }));
-    const apply = () => {
-      after.style.clipPath = `inset(0 0 0 ${slider}%)`;
-      handle.style.left = `${slider}%`;
-      handle.setAttribute('aria-valuenow', String(Math.round(slider)));
-      handle.setAttribute('aria-valuetext', t.sliderValue(slider));
-    };
-    apply();
-    const move = (event) => {
-      const box = stage.getBoundingClientRect();
-      slider = clampSlider(((event.clientX - box.left) / box.width) * 100);
-      apply();
-    };
-    let dragging = false;
-    stage.addEventListener('pointerdown', (event) => {
-      dragging = true;
-      stage.setPointerCapture(event.pointerId);
-      handle.focus({ preventScroll: true });
-      move(event);
-    });
-    stage.addEventListener('pointermove', (event) => {
-      if (dragging) move(event);
-    });
-    const stop = () => {
-      dragging = false;
-    };
-    stage.addEventListener('pointerup', stop);
-    stage.addEventListener('pointercancel', stop);
-    handle.addEventListener('keydown', (event) => {
-      const step = event.shiftKey ? SLIDER_BIG : SLIDER_STEP;
-      if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') slider = clampSlider(slider - step);
-      else if (event.key === 'ArrowRight' || event.key === 'ArrowUp') slider = clampSlider(slider + step);
-      else if (event.key === 'Home') slider = 0;
-      else if (event.key === 'End') slider = 100;
-      else return;
-      event.preventDefault();
-      apply();
-    });
-    return stage;
-  }
-
-  function diffBox(att, label, side) {
-    const t = L();
-    const box = el('div', { class: `diff ${side}` }, el('p', { class: 'diff-head', text: label }));
+    const box = el('div', { class: 'diff' });
     if (att?.diff === null || att?.diff === undefined || att.diff === '') {
       box.append(el('p', { class: 'nopage', text: t.noDiff }));
       return box;
@@ -402,101 +314,161 @@ export function createCompare(host) {
     return box;
   }
 
-  function testTable(base, cand) {
+  // The tests of one option, try by try; the try being looked at is marked.
+  function testTable(arm, label) {
     const t = L();
-    const count = Math.max(base.attempts.length, cand.attempts.length);
-    const cell = (att) => {
-      if (att === undefined) return el('td', { class: 'r', text: '–' });
+    const rows = arm.attempts.map((att, i) => {
       const tests = att.tests;
       const known = tests !== null && tests.passed !== null && tests.total !== null;
       const text = known ? t.passedOf(tests.passed, tests.total) : t.notReported;
-      return el('td', { class: `r ${att.success ? 'ok' : 'no'}` }, el('span', { 'aria-hidden': 'true', text: att.success ? '✓ ' : '✗ ' }), text);
-    };
-    const rows = [];
-    for (let i = 0; i < count; i++) {
-      rows.push(el('tr', { class: i + 1 === attempt ? 'on' : null }, el('td', { class: 'n', text: String(base.attempts[i]?.rep ?? cand.attempts[i]?.rep ?? i + 1) }), cell(base.attempts[i]), cell(cand.attempts[i])));
-    }
-    return el(
-      'table',
-      { class: 'tests' },
-      el('caption', { class: 'sr', text: t.testsTitle }),
-      el('thead', {}, el('tr', {}, el('th', { text: t.colTry }), el('th', { class: 'r', text: t.claudeAlone }), el('th', { class: 'r', text: cand.name }))),
-      el('tbody', {}, ...rows),
-    );
+      return el(
+        'tr',
+        { class: i + 1 === attempt ? 'on' : null },
+        el('td', { class: 'n', text: String(att.rep ?? i + 1) }),
+        el('td', { class: `r ${att.success ? 'ok' : 'no'}` }, el('span', { 'aria-hidden': 'true', text: att.success ? '✓ ' : '✗ ' }), text),
+      );
+    });
+    return el('table', { class: 'tests' }, el('caption', { class: 'sr', text: `${t.testsTitle}: ${label}` }), el('thead', {}, el('tr', {}, el('th', { text: t.colTry }), el('th', { class: 'r', text: t.colTests }))), el('tbody', {}, ...rows));
   }
 
-  function side(base, cand, result) {
+  // "+23 % slower" next to a number, against Claude alone.
+  function versus(value, base, words) {
+    if (value === null || base === null || base === undefined || base === 0) return null;
+    const d = value - base;
+    const p = pct(value, base);
+    if (p === 0) return el('span', { class: 'd', text: words.same });
+    return el('span', { class: `d ${d > 0 ? 'dn' : 'up'}`, text: `${d > 0 ? '+' : '−'}${p} % ${d > 0 ? words.up : words.down}` });
+  }
+
+  // The best option, if it has anything to show: the first of the ranking that has tries.
+  function bestArm(result) {
+    const first = sorted(result).find((a) => a.attempts.length > 0);
+    return first !== undefined && first.verdict !== 'worse' && first.verdict !== 'blocked' ? first : undefined;
+  }
+
+  function takeaway(result) {
     const t = L();
-    const nb = base?.attempts.length ?? 0;
-    const nc = cand.attempts.length;
-    const delta = (key, value, cls, was) => el('div', { class: 'delta' }, el('span', { class: 'k', text: key }), el('span', { class: `v ${cls}`, text: value }), el('span', { class: 'was', text: was }));
-    const rows = [delta(t.dWorked, t.workedOf(cand.successes, nc), base !== undefined && cand.successes / Math.max(nc, 1) > base.successes / Math.max(nb, 1) ? 'up' : '', base ? t.wasAlone(t.workedOf(base.successes, nb)) : '')];
-    if (base !== undefined && cand.meanDurationS !== null && base.meanDurationS !== null) {
-      const d = cand.meanDurationS - base.meanDurationS;
-      rows.push(delta(t.dTime, `${d >= 0 ? '+' : '−'}${host.span(Math.abs(d) * 1000)}`, d > 0 ? 'dn' : 'up', t.secPerTry(secs(cand.meanDurationS), secs(base.meanDurationS))));
-    }
-    if (base !== undefined && cand.meanCostUsd !== null && base.meanCostUsd !== null) {
-      const d = cand.meanCostUsd - base.meanCostUsd;
-      rows.push(delta(t.dCost, `${d >= 0 ? '+' : '−'}${money(Math.abs(d))}`, d > 0 ? 'dn' : 'up', t.secPerTry(money(cand.meanCostUsd), money(base.meanCostUsd))));
-    }
-    const why = cand.verdict === 'clear_improvement' ? t.why.clear_improvement(cand.successes, base?.successes ?? 0, nc) : t.why[cand.verdict];
+    const design = result.taskKind === 'design';
+    const base = result.arms.find((a) => a.kind === 'baseline');
+    const best = sorted(result).find((a) => a.kind !== 'baseline' && a.attempts.length > 0);
+    const baseRate = base === undefined ? null : rate(base);
+    if (best === undefined || baseRate === null || rate(best) < baseRate || best.verdict === 'worse') return [t.takeNone, t.takeLook(design)];
+    const n = best.attempts.length;
+    const costP = best.meanCostUsd !== null && base?.meanCostUsd ? ((best.meanCostUsd - base.meanCostUsd) / base.meanCostUsd) * 100 : null;
+    const head = t.takeBest(best.name, best.successes, n, costP === null ? '' : t.takeCost(Math.round(costP)));
+    return [head, best.verdict === 'clear_improvement' ? t.why.clear_improvement(best.successes, base?.successes ?? 0, n) : t.takeUnproven(n, design)];
+  }
+
+  function column(result, arm, base, index, best) {
+    const t = L();
+    const isBase = arm.kind === 'baseline';
+    const name = isBase ? t.claudeAlone : arm.name;
+    const att = arm.attempts[attempt - 1];
+    const id = `cmp-col-${index}`;
+    const cell = (row, label, ...content) => el('div', { class: 'cell', 'data-row': row }, el('h4', { class: row === 'act' ? 'rowk sr' : 'rowk', text: label }), ...content);
+    const n = arm.attempts.length;
+    const bn = base?.attempts.length ?? 0;
+    const head = el(
+      'div',
+      { class: 'col-head', 'data-row': 'head' },
+      el('h3', { id, class: `arm ${armClass(result, arm.name)}`, text: name }),
+      el('span', { class: 'src', text: isBase ? t.nothingInstalled : t[arm.kind] }),
+      best === arm ? el('span', { class: 'best-tag', text: t.bestHere }) : null,
+    );
+    const made =
+      result.taskKind === 'design'
+        ? [pageShot(att, `${name}, ${t.tryOf(attempt, maxTry(result))}`), att?.scripts ? el('p', { class: 'note', text: t.scripts }) : null]
+        : [diffBox(att, `${name}, ${t.tryOf(attempt, maxTry(result))}`), testTable(arm, name)];
+    const workedDelta = !isBase && base !== undefined && n === bn && n > 0 && arm.successes !== base.successes ? el('span', { class: `d ${arm.successes > base.successes ? 'up' : 'dn'}`, text: t.vsAlone(arm.successes - base.successes) }) : null;
+    const time = arm.meanDurationS;
+    const cost = arm.meanCostUsd;
+    const why = arm.verdict === 'clear_improvement' ? t.why.clear_improvement(arm.successes, base?.successes ?? 0, n) : t.why[arm.verdict];
+    const action = isBase
+      ? host.button(t.keepAlone, () => keepAlone(), { class: 'btn', k: 'keep-alone' })
+      : host.button(t.adopt, () => adoptSheet(arm, result), { class: 'btn prim', k: `adopt-${arm.name}`, disabled: arm.blocked, 'aria-label': t.adoptTitle(arm.name) });
     return el(
-      'aside',
-      { class: 'panel side' },
-      el('h3', { class: 'panel-title', text: t.sideTitle(cand.name) }),
-      el('div', {}, ...rows),
-      el('div', {}, el('span', { class: `verdict v-${cand.verdict}`, text: t.verdict[cand.verdict] }), el('p', { class: 'why', text: why })),
-      el('p', { class: 'scan-line' }, el('b', { text: t.scan[cand.risk] ?? cand.risk }), `. ${t.scanNote}`),
-      host.button(t.adopt, () => adoptSheet(cand, result), { class: 'btn prim', k: 'adopt', disabled: cand.blocked }),
+      'section',
+      { class: `col${best === arm ? ' best' : ''}`, 'aria-labelledby': id },
+      head,
+      cell('made', t.colMade, ...made),
+      cell('worked', t.colWorked, el('b', { text: t.workedOf(arm.successes, n) }), workedDelta),
+      cell('time', t.colTime, el('b', { text: secs(time) }), isBase ? null : versus(time, base?.meanDurationS, t.slower)),
+      cell('cost', t.colCost, el('b', { text: cost === null ? '–' : money(cost) }), isBase ? null : versus(cost, base?.meanCostUsd, t.pricier)),
+      cell('verdict', t.colVerdict, el('span', { class: `verdict v-${arm.verdict}`, text: t.verdict[arm.verdict] }), why ? el('p', { class: 'why', text: why }) : null),
+      cell('scan', t.colScan, isBase ? el('span', { text: t.scan.baseline }) : el('span', { class: `risk risk-${arm.risk}`, text: t.scan[arm.risk] ?? arm.risk })),
+      cell('act', t.colAction, action),
     );
   }
 
-  function beforeAfter(result) {
+  const maxTry = (result) => Math.max(1, ...result.arms.map((a) => a.attempts.length));
+
+  function keepAlone() {
+    host.say(L().keptAlone);
+    hide();
+  }
+
+  // Which column is at the left edge of the strip, and the previous / next buttons for people who do not swipe.
+  function wireStrip(strip, cols, status, prev, next, dots) {
+    const t = L();
+    const at = () => {
+      if (strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 2) return cols.length - 1;
+      let best = 0;
+      cols.forEach((c, i) => {
+        if (Math.abs(c.offsetLeft - strip.scrollLeft) < Math.abs(cols[best].offsetLeft - strip.scrollLeft)) best = i;
+      });
+      return best;
+    };
+    const update = () => {
+      if (!strip.isConnected) return; // measured once it is on the page (see renderView)
+      const i = at();
+      colScroll = strip.scrollLeft;
+      status.textContent = t.colOf(i + 1, cols.length);
+      prev.disabled = i === 0;
+      next.disabled = i === cols.length - 1;
+      dots.forEach((d, k) => d.classList.toggle('on', k === i));
+    };
+    const go = (step) => {
+      const i = Math.max(0, Math.min(cols.length - 1, at() + step));
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      strip.scrollTo({ left: cols[i].offsetLeft - cols[0].offsetLeft, behavior: reduce ? 'auto' : 'smooth' });
+    };
+    strip.addEventListener('scroll', update, { passive: true });
+    prev.addEventListener('click', () => go(-1));
+    next.addEventListener('click', () => go(1));
+  }
+
+  function columns(result) {
     const t = L();
     const base = result.arms.find((a) => a.kind === 'baseline');
-    const cands = result.arms.filter((a) => a.kind !== 'baseline');
-    if (cands.length === 0) return null;
-    if (armName === null || !cands.some((a) => a.name === armName)) armName = sorted(result).find((a) => a.kind !== 'baseline')?.name ?? cands[0].name;
-    const cand = cands.find((a) => a.name === armName);
-    const maxTry = Math.max(base?.attempts.length ?? 0, cand.attempts.length, 1);
-    attempt = Math.max(1, Math.min(attempt, maxTry));
-    const att = (arm) => arm?.attempts[attempt - 1];
-    const tabs = el('div', { class: 'tabs', role: 'tablist', 'aria-label': t.tabs });
-    tabs.append(el('span', { class: 'arm arm-0', text: t.claudeAlone }), el('span', { class: 'vs', text: t.comparedWith }));
-    for (const arm of cands) {
-      const on = arm.name === armName;
-      const tab = el(
-        'button',
-        { type: 'button', role: 'tab', class: `tab${on ? ' on' : ''}`, 'aria-selected': on ? 'true' : 'false', tabindex: on ? '0' : '-1', k: `tab-${arm.name}`, on: { click: () => pickArm(arm.name) } },
-        el('span', { class: `dot-arm ${armClass(result, arm.name)}`, 'aria-hidden': 'true' }),
-        el('span', { text: arm.name }),
-        el('small', { text: t.workedOf(arm.successes, arm.attempts.length) }),
-      );
-      tabs.append(tab);
-    }
-    tabs.addEventListener('keydown', (event) => {
-      if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
-      const i = cands.findIndex((a) => a.name === armName);
-      const next = cands[(i + (event.key === 'ArrowRight' ? 1 : cands.length - 1)) % cands.length];
-      event.preventDefault();
-      pickArm(next.name);
-    });
+    const arms = [...(base ? [base] : []), ...sorted(result).filter((a) => a.kind !== 'baseline')];
+    const total = maxTry(result);
+    attempt = Math.max(1, Math.min(attempt, total));
+    const best = bestArm(result);
+    const [headline, detail] = takeaway(result);
     const stepper = el(
       'div',
       { class: 'stepper' },
       host.button('‹', () => stepTry(-1), { class: 'btn small', 'aria-label': t.prevTry, k: 'try-prev', disabled: attempt <= 1 }),
-      el('span', { class: 'try-now', 'aria-live': 'polite', text: t.tryOf(attempt, maxTry) }),
-      host.button('›', () => stepTry(1), { class: 'btn small', 'aria-label': t.nextTry, k: 'try-next', disabled: attempt >= maxTry }),
+      el('span', { class: 'try-now', 'aria-live': 'polite', text: t.tryOf(attempt, total) }),
+      host.button('›', () => stepTry(1), { class: 'btn small', 'aria-label': t.nextTry, k: 'try-next', disabled: attempt >= total }),
     );
-    const head = el('div', { class: 'ba-head' }, tabs, stepper);
-    let stage;
-    if (result.taskKind === 'design') {
-      stage = el('div', {}, slidingStage(att(base), att(cand), cand.name), el('p', { class: 'muted small', text: t.sliderHelp }));
-      if (att(cand)?.scripts || att(base)?.scripts) stage.append(el('p', { class: 'note', text: t.scripts }));
-    } else {
-      stage = el('div', {}, el('div', { class: 'split' }, diffBox(att(base), t.before, 'l'), diffBox(att(cand), t.after(cand.name), 'r')), testTable(base ?? { attempts: [] }, cand));
-    }
-    return el('div', { class: 'cmp' }, el('div', { class: 'panel' }, head, stage), side(base, cand, result));
+    const strip = el('div', { class: `cols${arms.length > 3 ? ' many' : ''}`, role: 'region', 'aria-label': t.colsLabel, tabindex: '0' });
+    const cols = arms.map((arm, i) => column(result, arm, base, i, best));
+    strip.append(...cols);
+    const prev = host.button('‹', () => {}, { class: 'btn small', 'aria-label': t.prevCol, k: 'col-prev' });
+    const next = host.button('›', () => {}, { class: 'btn small', 'aria-label': t.nextCol, k: 'col-next' });
+    const status = el('span', { class: 'col-now', 'aria-live': 'polite' });
+    const dots = arms.map(() => el('i', { 'aria-hidden': 'true' }));
+    const nav = el('div', { class: 'col-nav' }, prev, el('span', { class: 'dots', 'aria-hidden': 'true' }, ...dots), status, next);
+    wireStrip(strip, cols, status, prev, next, dots);
+    pendingScroll = strip;
+    return el(
+      'section',
+      { class: `panel${arms.length > 3 ? ' many' : ''}`, 'aria-labelledby': 'cmp-take' },
+      el('div', { class: 'take' }, el('p', { id: 'cmp-take' }, el('b', { text: headline })), detail ? el('p', { text: detail }) : null, el('p', { class: 'muted small', text: result.taskKind === 'design' ? t.hintDesign(result.repetitions) : t.hintCode(result.repetitions) })),
+      el('div', { class: 'cols-bar' }, stepper, nav),
+      strip,
+    );
   }
 
   function stepTry(delta) {
@@ -593,12 +565,15 @@ export function createCompare(host) {
       else if ('error' in result) parts.push(el('p', { class: 'note warnbar', text: t.resultError[result.error] ?? t.resultError.broken }));
       else {
         parts.push(el('p', { class: 'muted result-line', text: `${result.name} · ${t.triesIn(result.arms.reduce((n, a) => n + a.attempts.length, 0))} · ${host.span(result.totalDurationS * 1000)} · ${money(result.totalCostUsd)}${result.simulated ? ` · ${t.demoNote}` : ''}` }));
-        parts.push(scoreboard(result));
-        const ba = beforeAfter(result);
-        if (ba !== null) parts.push(ba);
+        parts.push(columns(result));
       }
     } else parts.push(pendingView(offer));
     view.replaceChildren(...parts);
+    if (pendingScroll !== null) {
+      pendingScroll.scrollLeft = colScroll;
+      pendingScroll.dispatchEvent(new Event('scroll'));
+      pendingScroll = null;
+    }
   }
 
   // -------------------------------------------------------------------------------------------------------------
@@ -622,7 +597,7 @@ export function createCompare(host) {
     ensureSelection();
     void loadResult();
     const offer = sel === null ? undefined : offerById(sel);
-    const sig = JSON.stringify([host.lang(), sel, armName, attempt, summary.pluginFound, summary.canRun, summary.busyId, summary.problem, summary.lastError, summary.offers.map((o) => [o.id, o.status, o.resultsReady]), offer?.status === 'running' ? offer.progress : null, offer && results.has(offer.id)]);
+    const sig = JSON.stringify([host.lang(), sel, attempt, summary.pluginFound, summary.canRun, summary.busyId, summary.problem, summary.lastError, summary.offers.map((o) => [o.id, o.status, o.resultsReady]), offer?.status === 'running' ? offer.progress : null, offer && results.has(offer.id)]);
     if (sig === signature) return;
     signature = sig;
     host.keepingFocus(renderView);

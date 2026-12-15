@@ -26,7 +26,7 @@ These screenshots come from the `--demo` mode: everything you see in them is inv
 
 ## Compare: is that repository worth it?
 
-![Compare, in the demo: a scoreboard on top, and Claude alone against one option under a slider](docs/images/atalaya-compare.png)
+![Compare, in the demo: one column per option, Claude alone first, with the rows lined up](docs/images/atalaya-compare.png)
 
 If you use the [critical-thinking](https://github.com/UwU8858/critical-thinking-claude) plugin (0.3.0 or newer), it offers to
 test a repository or skill it found against plain Claude. Atalaya shows that offer and the result:
@@ -37,10 +37,11 @@ test a repository or skill it found against plain Claude. Atalaya shows that off
   code written by other people will run on this computer. Only its button starts anything.
   **This is the only thing in Atalaya that spends money.** It runs `python3 <plugin>/scripts/offer.py run <id> --yes` (no
   shell, one at a time, with a time limit) and follows `progress.json` live.
-- **The result**: a scoreboard on top (tries that worked, time, cost, verdict in plain words, safety scan), and below it
-  Claude alone as the "before" and each option as an "after" tab. For a design task you drag a slider over the two pages
-  (arrow keys work too); for a code task you see the two diffs side by side and a table of tests. A selector moves between
-  tries ("try 2 of 5").
+- **The result**: one column per option (Claude alone first, the best one marked "Best here"), with the rows lined up so you
+  read from side to side: what it made (for a design task the page itself, for a code task the diff and a table of tests),
+  how many tries worked, time and cost per try against Claude alone ("+23 % slower"), a verdict in plain words, the safety
+  scan and the Adopt button. A sentence on top says honestly what the numbers can and cannot prove. A selector moves every
+  column between tries ("try 2 of 5"). On a phone the columns swipe, with previous and next buttons.
 - **Adopt** shows the lines to install it, to copy. **Atalaya never installs anything.**
 
 ```sh
