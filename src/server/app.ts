@@ -9,6 +9,7 @@ import { BODY_MAX_BYTES } from '../shared/constants.ts';
 import { SESSION_COOKIE } from './auth.ts';
 import { capabilities, type Context } from './context.ts';
 import { registerActionRoutes } from './routes-actions.ts';
+import { registerCompareRoutes } from './routes-compare.ts';
 import './fastify-types.ts';
 import { MESSAGES, sendError } from './replies.ts';
 import { registerSecurity, SECURITY_HEADERS } from './security.ts';
@@ -33,6 +34,7 @@ export function buildSnapshot(ctx: Context): Snapshot {
     waits: [...ctx.waits.list(), ...(ctx.source.waits?.() ?? [])],
     can: capabilities(ctx),
     health: ctx.source.health(),
+    compare: ctx.compare.summary(),
   };
 }
 
@@ -98,6 +100,7 @@ export async function buildApp(ctx: Context, webDir: string = WEB_DIR): Promise<
   app.get('/api/state', () => buildSnapshot(ctx));
 
   registerActionRoutes(app, ctx);
+  registerCompareRoutes(app, ctx);
 
   app.get('/api/events', { config: { sse: true } }, (req, reply) => {
     if (req.sessionHash === null) return sendError(reply, 401, 'no_session', MESSAGES.noSession);

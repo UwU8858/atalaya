@@ -1,4 +1,5 @@
 // Shapes that travel between the server and the browser (JSON and server-sent events).
+import type { CompareSummary } from './compare.ts';
 import type { FlowNode } from './flow.ts';
 import type { TerminalState } from './state.ts';
 import type { WaitView } from './waits.ts';
@@ -33,6 +34,8 @@ export interface Snapshot {
   readonly can: Capabilities;
   /** How the watcher is doing: the page may say so when it is not `ok`. */
   readonly health: SourceHealth;
+  /** The Compare view: offers of the critical-thinking plugin. */
+  readonly compare: CompareSummary;
 }
 
 /** One stretch of a lane: the terminal was in `state` from `fromMs` until the next stretch (or now). */
@@ -64,7 +67,7 @@ export interface TerminalEvent {
   readonly removed?: true;
 }
 
-export const EVENT_TYPES = ['hello', 'snapshot', 'terminal', 'flow', 'health', 'wait', 'wait_closed', 'shutdown'] as const;
+export const EVENT_TYPES = ['hello', 'snapshot', 'terminal', 'flow', 'health', 'wait', 'wait_closed', 'compare', 'shutdown'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
 /** Error body of every rejected request. */

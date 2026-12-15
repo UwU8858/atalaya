@@ -2,6 +2,7 @@
 import type { AllowedFolders } from '../actions/folders.ts';
 import type { TerminalOpener } from '../actions/open.ts';
 import type { WaitService } from '../hooks/service.ts';
+import type { CompareService } from '../compare/service.ts';
 import type { Capabilities } from '../shared/api.ts';
 import type { AuthStore } from './auth.ts';
 import type { ServerConfig } from './config.ts';
@@ -41,6 +42,10 @@ export interface Context {
   readonly history: StateHistory;
   readonly folders: AllowedFolders;
   readonly opener: TerminalOpener;
+  /** The Compare view: the offers of the critical-thinking plugin and the one action that spends money. */
+  readonly compare: CompareService;
+  /** Where the plugin keeps its files (offers.jsonl and the results). Every path read from them stays inside it. */
+  readonly compareDataDir: string;
   readonly version: string;
   readonly now: () => number;
 }

@@ -1,8 +1,12 @@
 // Starts the server on 127.0.0.1. The address is not a parameter: there is no way to listen elsewhere.
 import { homedir } from 'node:os';
+import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { AllowedFolders } from '../actions/folders.ts';
 import { TerminalOpener } from '../actions/open.ts';
+import { createDemoCompare, type DemoCompare } from '../compare/demo.ts';
+import { findPlugin } from '../compare/plugin.ts';
+import { CompareService, pluginActions, type PluginActions } from '../compare/service.ts';
 import { HookChannel } from '../hooks/channel.ts';
 import { WaitService } from '../hooks/service.ts';
 import type { FlowEvent, TerminalEvent } from '../shared/api.ts';
@@ -43,6 +47,19 @@ export interface StartOptions {
   readonly heartbeatMs?: number;
   readonly waitLimits?: { readonly maxOpen?: number; readonly maxPerSession?: number };
   readonly openExtraArgs?: readonly string[];
+  /** The Compare view. Without any of this: the plugin is looked for in ~/.claude/plugins and its data in ~/.critical-thinking. */
+  readonly compare?: {
+    /** `--ct-dir`: the folder of the critical-thinking plugin (it must hold scripts/offer.py). */
+    readonly ctDir?: string;
+    /** Where the plugin keeps offers.jsonl and the results (`CT_JOURNAL_DIR`). */
+    readonly dataDir?: string;
+    /** `CT_CLAUDE_BIN`, handed to the plugin: the program that stands in for `claude` (tests). */
+    readonly claudeBin?: string;
+    readonly timeoutMs?: number;
+    readonly pollMs?: number;
+    /** Tests: replace what runs the plugin. */
+    readonly actions?: PluginActions | null;
+  };
 }
 
 export interface RunningServer {
@@ -99,6 +116,32 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
     },
     ...(options.openExtraArgs === undefined ? {} : { extraArgs: options.openExtraArgs }),
   });
+  // Compare: invented data in demo mode (a private temporary folder), else the plugin's own folder.
+  const home = options.home ?? homedir();
+  const demoCompare: DemoCompare | null = source.demo && options.compare?.dataDir === undefined ? createDemoCompare() : null;
+  const compareDataDir = demoCompare?.dataDir ?? options.compare?.dataDir ?? path.join(home, '.critical-thinking');
+  const ctDir = demoCompare === null ? findPlugin(home, options.compare?.ctDir) : null;
+  const actions =
+    options.compare?.actions !== undefined
+      ? options.compare.actions
+      : (demoCompare?.actions ??
+        (ctDir === null
+          ? null
+          : pluginActions({
+              ctDir,
+              dataDir: compareDataDir,
+              ...(options.compare?.claudeBin === undefined ? {} : { claudeBin: options.compare.claudeBin }),
+              ...(options.compare?.timeoutMs === undefined ? {} : { timeoutMs: options.compare.timeoutMs }),
+            })));
+  const compare = new CompareService({
+    dataDir: compareDataDir,
+    actions,
+    writable: options.viewOnly !== true,
+    publish: (summary) => {
+      hub.publish('compare', summary);
+    },
+    ...(options.compare?.pollMs === undefined ? {} : { pollMs: options.compare.pollMs }),
+  });
   const history = new StateHistory(now);
   history.seed(source.terminals(), source.history?.() ?? {});
   const ctx: Context = {
@@ -111,6 +154,8 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
     waits: service,
     folders,
     opener,
+    compare,
+    compareDataDir,
     version: options.version,
     now,
   };
@@ -140,6 +185,7 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
   if (address === null || typeof address === 'string') throw new Error('The server did not report a TCP address.');
   config.bindPort(address.port);
 
+  compare.start();
   source.start(
     (event: TerminalEvent) => {
       history.apply(event);
@@ -172,6 +218,8 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
     url: `${config.origin}/#k=${ctx.auth.startKey}`,
     async close() {
       clearInterval(healthTimer);
+      compare.stop();
+      demoCompare?.close();
       service.close();
       await channel?.close();
       source.stop();

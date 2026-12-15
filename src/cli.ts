@@ -8,6 +8,7 @@ import { FolderConfigError } from './actions/folders.ts';
 import { openBrowser, type LaunchedBrowser } from './util/open-browser.ts';
 import { packageRoot } from './util/root.ts';
 import { DEFAULT_PORT, parsePort } from './server/config.ts';
+import { findPlugin } from './compare/plugin.ts';
 import { startServer } from './server/listen.ts';
 
 interface CliOptions {
@@ -16,6 +17,7 @@ interface CliOptions {
   readonly onlyUnder: string | null;
   readonly folders: readonly string[];
   readonly viewOnly: boolean;
+  readonly ctDir: string | null;
   readonly open: boolean;
   readonly help: boolean;
   readonly version: boolean;
@@ -31,6 +33,9 @@ Usage: atalaya [options]
                Show only the terminals started under that folder
   --folder <dir>
                A folder where new terminals may be opened (repeat it for more). Without any, opening is off
+  --ct-dir <dir>
+               The folder of the critical-thinking plugin, for the Compare view (default: the one installed
+               in ~/.claude/plugins). Its data is read from $CT_JOURNAL_DIR or ~/.critical-thinking
   --view-only  Only watch: no answering and no opening of terminals
   --no-open    Print the link but do not open the browser
   --version    Print the version
@@ -43,6 +48,7 @@ export function parseArgs(argv: readonly string[]): CliOptions | { readonly erro
   let onlyUnder: string | null = null;
   const folders: string[] = [];
   let viewOnly = false;
+  let ctDir: string | null = null;
   let open = true;
   let help = false;
   let version = false;
@@ -55,6 +61,11 @@ export function parseArgs(argv: readonly string[]): CliOptions | { readonly erro
       const raw = arg === '--folder' ? argv[++i] : arg.slice('--folder='.length);
       if (raw === undefined || raw === '' || !path.isAbsolute(raw)) return { error: `--folder needs an absolute folder (got "${raw ?? ''}")` };
       folders.push(raw);
+    }
+    else if (arg === '--ct-dir' || arg.startsWith('--ct-dir=')) {
+      const raw = arg === '--ct-dir' ? argv[++i] : arg.slice('--ct-dir='.length);
+      if (raw === undefined || raw === '' || !path.isAbsolute(raw)) return { error: `--ct-dir needs an absolute folder (got "${raw ?? ''}")` };
+      ctDir = raw;
     }
     else if (arg === '--help' || arg === '-h') help = true;
     else if (arg === '--version' || arg === '-v') version = true;
@@ -69,7 +80,7 @@ export function parseArgs(argv: readonly string[]): CliOptions | { readonly erro
       port = parsed;
     } else return { error: `Unknown option: ${arg}` };
   }
-  return { port, demo, onlyUnder, folders, viewOnly, open, help, version };
+  return { port, demo, onlyUnder, folders, viewOnly, ctDir, open, help, version };
 }
 
 function readVersion(): string {
@@ -97,6 +108,12 @@ export async function main(argv: readonly string[]): Promise<number> {
     console.log(version);
     return 0;
   }
+  const envDir = process.env.CT_JOURNAL_DIR;
+  const dataDirFromEnv = envDir !== undefined && path.isAbsolute(envDir) ? envDir : undefined;
+  if (parsed.ctDir !== null && !parsed.demo && findPlugin(homedir(), parsed.ctDir) === null) {
+    console.error(`atalaya: --ct-dir ${parsed.ctDir} does not look like the critical-thinking plugin (scripts/offer.py is missing).`);
+    return 2;
+  }
   let server;
   try {
     server = await startServer({
@@ -106,6 +123,11 @@ export async function main(argv: readonly string[]): Promise<number> {
       viewOnly: parsed.viewOnly,
       stateDir: stateDirectory(process.env, homedir()),
       folders: parsed.folders,
+      compare: {
+        ...(parsed.ctDir === null ? {} : { ctDir: parsed.ctDir }),
+        ...(dataDirFromEnv === undefined ? {} : { dataDir: dataDirFromEnv }),
+        ...(process.env.CT_CLAUDE_BIN === undefined || process.env.CT_CLAUDE_BIN === '' ? {} : { claudeBin: process.env.CT_CLAUDE_BIN }),
+      },
       ...(parsed.onlyUnder === null ? {} : { onlyUnder: parsed.onlyUnder }),
     });
   } catch (cause) {

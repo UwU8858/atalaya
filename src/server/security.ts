@@ -22,12 +22,14 @@ import { CSRF_HEADER, SESSION_COOKIE, sameSecret } from './auth.ts';
 import type { Context } from './context.ts';
 import type { RateGroup } from './fastify-types.ts';
 import { MESSAGES, sendError } from './replies.ts';
+import { ARTIFACT_CSP } from './compare-csp.ts';
 
 export const CSP = [
   "default-src 'none'",
   "script-src 'self'",
   "style-src 'self'",
   "img-src 'self' data:",
+  "frame-src 'self'",
   "font-src 'self'",
   "connect-src 'self'",
   "base-uri 'none'",
@@ -52,7 +54,7 @@ export type RejectionKind = 'remote' | 'host' | 'path' | 'options' | 'origin' | 
 
 const MUTATIONS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const LOOPBACK = new Set(['127.0.0.1', '::ffff:127.0.0.1']);
-const RATE_LIMITS: Readonly<Record<RateGroup, number>> = { answer: 120, open: 10 };
+const RATE_LIMITS: Readonly<Record<RateGroup, number>> = { answer: 120, open: 10, compare: 10 };
 
 function pathOnly(url: string): string {
   const i = url.indexOf('?');
@@ -180,7 +182,7 @@ export function registerSecurity(app: FastifyInstance, ctx: Context): void {
         return reply;
       }
       req.sessionHash = session.hash;
-      const token = header(req, CSRF_HEADER) ?? (req.routeOptions.config.sse === true ? queryParam(req.url, 'csrf') : undefined);
+      const token = header(req, CSRF_HEADER) ?? (req.routeOptions.config.sse === true || req.routeOptions.config.artifact === true ? queryParam(req.url, 'csrf') : undefined);
       if (token === undefined || !sameSecret(token, session.csrf)) {
         await reject(req, reply, 403, 'csrf', 'csrf', MESSAGES.csrf);
         return reply;
@@ -199,6 +201,11 @@ export function registerSecurity(app: FastifyInstance, ctx: Context): void {
 
   app.addHook('onSend', async (req, reply, body) => {
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) reply.header(name, value);
+    if (req.routeOptions.config.artifact === true) {
+      // Other people's pages: no loading, no running, no leaving, and only inside our own sandboxed frame.
+      reply.header('Content-Security-Policy', ARTIFACT_CSP);
+      reply.header('X-Frame-Options', 'SAMEORIGIN');
+    }
     if (pathOnly(req.url).startsWith('/api/')) reply.header('Cache-Control', 'no-store');
     return body;
   });

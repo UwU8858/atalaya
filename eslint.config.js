@@ -53,6 +53,7 @@ export default defineConfig(
         FormData: 'readonly',
         HTMLElement: 'readonly',
         CSS: 'readonly',
+        getSelection: 'readonly',
       },
     },
   },
