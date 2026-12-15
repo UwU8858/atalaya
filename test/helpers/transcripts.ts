@@ -75,6 +75,10 @@ export function workflowLaunched(ms: number, toolUseId: string, runId: string, t
   });
 }
 
+export function taskStop(ms: number, toolUseId: string, taskId: string): string {
+  return assistantToolUse(ms, toolUseId, 'TaskStop', { task_id: taskId });
+}
+
 export function turnEnd(ms: number): string {
   return line({ type: 'system', ...common(ms), subtype: 'turn_duration' });
 }

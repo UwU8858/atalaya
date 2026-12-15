@@ -69,6 +69,8 @@ export class SessionFlow {
   readonly #launches = new Map<string, Launch>();
   /** Final words that arrived before the launch they belong to (the transcript is read from its tail). */
   readonly #earlyNotes = new Map<string, Note>();
+  /** TaskStop calls waiting for their answer: tool use id -> the task it stops. */
+  readonly #stops = new Map<string, string>();
   readonly #mainPending = new Map<string, { readonly name: string; readonly question: string | null }>();
   #mainLine: string | null = null;
   #mainLineMs: number | null = null;
@@ -124,9 +126,13 @@ export class SessionFlow {
           this.#mainLine = event.text;
           this.#mainLineMs = event.ts;
           break;
+        case 'stop_request':
+          this.#stops.set(event.toolUseId, event.taskId);
+          break;
         case 'tool_result':
           this.#mainPending.delete(event.toolUseId);
           this.#launchResult(event);
+          this.#stopResult(event);
           break;
         case 'notification':
           this.#notification(event);
@@ -167,6 +173,15 @@ export class SessionFlow {
     if (r.status !== null && r.status !== 'async_launched') {
       this.#finishAgent(agent, finalState(r.status) ?? (event.isError ? 'failed' : 'done'), event.ts);
     }
+  }
+
+  /** `TaskStop` on a subagent or workflow: Claude Code sends no notification for a task that was stopped. */
+  #stopResult(event: Extract<RowEvent, { type: 'tool_result' }>): void {
+    const taskId = this.#stops.get(event.toolUseId);
+    if (taskId === undefined) return;
+    this.#stops.delete(event.toolUseId);
+    if (event.isError) return;
+    this.#notification({ type: 'notification', taskId, toolUseId: event.toolUseId, status: 'stopped', summary: null, ts: event.ts });
   }
 
   #notification(event: Extract<RowEvent, { type: 'notification' }>): void {

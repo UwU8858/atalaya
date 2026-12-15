@@ -49,6 +49,17 @@ describe('SessionFlow: background subagents', () => {
     assert.equal(flow.hasLiveWork(ctx(t.T0 + 8_000, 'ready')), false);
   });
 
+  it('a subagent stopped with TaskStop ends as stopped, although Claude Code sends no notification for it', () => {
+    const flow = new SessionFlow();
+    flow.applyMain(rows(t.agentLaunch(t.T0, 'toolu_1', 'Long job'), t.agentLaunched(t.T0 + 5, 'toolu_1', 'a1'), t.taskStop(t.T0 + 100, 'toolu_s', 'a1')));
+    assert.equal(stateOf(flow.nodes(ctx(t.T0 + 120)), 'a1'), 'working', 'not stopped until the tool answers');
+    flow.applyMain(rows(t.toolResult(t.T0 + 150, 'toolu_s')));
+    const node = flow.nodes(ctx(t.T0 + 200)).find((n) => n.id === 'a1');
+    assert.ok(node);
+    assert.equal(node.state, 'stopped');
+    assert.equal(node.endedMs, t.T0 + 150);
+  });
+
   it('uses the `finished` flag of the meta file when the notification is out of reach', () => {
     const flow = new SessionFlow();
     flow.applyAgentMeta('a1', null, meta(t.agentMeta('Run the tests')), { birthMs: t.T0, mtimeMs: t.T0 });

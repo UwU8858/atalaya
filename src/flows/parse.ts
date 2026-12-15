@@ -70,6 +70,7 @@ export type RowEvent =
       /** From the row's `toolUseResult`, when it describes a launched agent or workflow. */
       readonly result: { readonly status: string | null; readonly agentId: string | null; readonly runId: string | null; readonly taskId: string | null; readonly workflowName: string | null; readonly taskType: string | null } | null;
     }
+  | { readonly type: 'stop_request'; readonly toolUseId: string; readonly taskId: string; readonly ts: number | null }
   | { readonly type: 'notification'; readonly taskId: string; readonly toolUseId: string | null; readonly status: string | null; readonly summary: string | null; readonly ts: number | null }
   | { readonly type: 'text'; readonly text: string; readonly ts: number | null }
   | { readonly type: 'tool_use'; readonly id: string; readonly name: string; readonly question: string | null; readonly ts: number | null }
@@ -168,6 +169,8 @@ function assistantEvents(message: Obj, ts: number | null, options: ParseOptions)
       if (id === null || name === null) continue;
       const input = asObject(block.input);
       events.push({ type: 'tool_use', id, name: name.slice(0, 80), question: name === 'AskUserQuestion' ? firstQuestion(input) : null, ts });
+      const stopped = name === 'TaskStop' ? safeId(input?.task_id) : null;
+      if (options.lite !== true && stopped !== null) events.push({ type: 'stop_request', toolUseId: id, taskId: stopped, ts });
       if (options.lite !== true && (name === 'Agent' || name === 'Task')) {
         events.push({ type: 'launch', toolUseId: id, kind: 'agent', label: sanitize(input?.description, MAX_LABEL, true), model: sanitize(input?.model, 60, true), ts });
       } else if (options.lite !== true && name === 'Workflow') {
