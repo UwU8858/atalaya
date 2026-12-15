@@ -1,4 +1,13 @@
+/* Provisional page: the final design comes in a later stage. */
 body { font-family: system-ui, sans-serif; margin: 2rem; color: #1b1b1f; background: #fafafa; }
 ul { list-style: none; padding: 0; }
-li { padding: 0.5rem 0; border-bottom: 1px solid #ddd; }
+#terminals > li { padding: 0.5rem 0.25rem; border-bottom: 1px solid #ddd; cursor: pointer; }
+#terminals > li[aria-current='true'] { background: #eef2ff; }
 .state { font-weight: 600; margin-left: 0.5rem; }
+.line { display: block; color: #555; font-size: 0.9rem; }
+.tree ul { margin: 0 0 0 1.25rem; padding-left: 0.75rem; border-left: 1px solid #ccc; }
+.tree li { padding: 0.15rem 0; }
+.node-working, .state-working { color: #0a5; }
+.node-needs_permission, .state-needs_permission, .state-asking, .state-plan_pending, .state-waits_in_terminal, .node-waiting { color: #b60; }
+.node-failed, .state-failed { color: #b00; }
+.node-done, .node-stopped, .node-unknown, .state-ready, .state-stopped { color: #666; }
