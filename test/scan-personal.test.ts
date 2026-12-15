@@ -58,7 +58,7 @@ describe('scan-personal', () => {
     ['a real e-mail', `mail me: someone@gmail.com`, 'email'],
     ['a real-looking session id', 'id 3f9a1c2e-7b4d-4e8a-9c01-5d6e7f8a9b0c', 'session-id'],
     ['an API key', `const k = '${'sk-' + 'ant-'}a1B2c3D4e5F6g7H8';`, 'secret'],
-    ['a private key block', `-----BEGIN RSA PRIVATE KEY-----`, 'secret'],
+    ['a private key block', `-----BEGIN RSA PRIVATE KEY-----`, 'secret'], // gitleaks:allow
   ];
   for (const [name, content, rule] of cases) {
     it(`fails on ${name}`, () => {
