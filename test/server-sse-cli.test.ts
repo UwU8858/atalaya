@@ -11,9 +11,11 @@ import { createDemoSource } from '../src/server/demo.ts';
 import { demoServer, login, pageHeaders, raw } from './helpers/http.ts';
 
 /** Opens the event stream and resolves with the text received once `done` returns true. */
-function readStream(port: number, headers: Record<string, string>, done: (text: string) => boolean): Promise<{ status: number; text: string }> {
+function readStream(port: number, headers: Record<string, string>, done: (text: string) => boolean, csrf?: string): Promise<{ status: number; text: string }> {
+  // The page's EventSource cannot set headers: the CSRF token goes in the query.
+  const route = csrf === undefined ? '/api/events' : `/api/events?csrf=${encodeURIComponent(csrf)}`;
   return new Promise((resolve, reject) => {
-    const req = http.get({ host: '127.0.0.1', port, path: '/api/events', headers }, (res) => {
+    const req = http.get({ host: '127.0.0.1', port, path: route, headers }, (res) => {
       let text = '';
       const finish = (): void => {
         resolve({ status: res.statusCode ?? 0, text });
@@ -49,8 +51,8 @@ describe('demo data', () => {
   it('GET /api/state marks itself as demo', async () => {
     const server = await demoServer();
     try {
-      const { cookie } = await login(server);
-      const reply = await raw({ port: server.port, path: '/api/state', headers: pageHeaders(server, { Cookie: cookie }) });
+      const { cookie, csrf } = await login(server);
+      const reply = await raw({ port: server.port, path: '/api/state', headers: pageHeaders(server, { Cookie: cookie, 'X-Atalaya-CSRF': csrf }) });
       const body = JSON.parse(reply.text) as { demo: boolean; terminals: unknown[] };
       assert.equal(body.demo, true);
       assert.equal(body.terminals.length, 5);
@@ -64,9 +66,9 @@ describe('demo data', () => {
     // No `claude` to run (and an empty home): the real source starts, finds nothing and says so.
     const server = await startServer({ port: 0, version: '0.0.0-test', live: { home: tmpdir(), claudeExecutable: null } });
     try {
-      const { cookie } = await login(server);
+      const { cookie, csrf } = await login(server);
       await new Promise((resolve) => setTimeout(resolve, 500));
-      const reply = await raw({ port: server.port, path: '/api/state', headers: pageHeaders(server, { Cookie: cookie }) });
+      const reply = await raw({ port: server.port, path: '/api/state', headers: pageHeaders(server, { Cookie: cookie, 'X-Atalaya-CSRF': csrf }) });
       const body = JSON.parse(reply.text) as { demo: boolean; terminals: unknown[]; flows: object; health: string };
       assert.deepEqual(body.terminals, []);
       assert.deepEqual(body.flows, {});
@@ -82,9 +84,9 @@ describe('event stream', () => {
   it('sends hello and a snapshot, then live terminal changes', async () => {
     const server = await demoServer(25);
     try {
-      const { cookie } = await login(server);
+      const { cookie, csrf } = await login(server);
       const headers = { Host: `localhost:${String(server.port)}`, Cookie: cookie, 'Sec-Fetch-Site': 'same-origin' };
-      const { status, text } = await readStream(server.port, headers, (t) => t.includes('event: terminal'));
+      const { status, text } = await readStream(server.port, headers, (t) => t.includes('event: terminal'), csrf);
       assert.equal(status, 200);
       assert.match(text, /retry: 2000/);
       assert.match(text, /event: hello/);
@@ -98,12 +100,13 @@ describe('event stream', () => {
   it('refuses the stream without a session, from another site, or with a foreign Origin', async () => {
     const server = await demoServer();
     try {
-      const { cookie } = await login(server);
+      const { cookie, csrf } = await login(server);
       const host = `localhost:${String(server.port)}`;
-      assert.equal((await readStream(server.port, { Host: host, 'Sec-Fetch-Site': 'same-origin' }, () => false)).status, 401);
-      assert.equal((await readStream(server.port, { Host: host, Cookie: cookie, 'Sec-Fetch-Site': 'cross-site' }, () => false)).status, 403);
-      assert.equal((await readStream(server.port, { Host: host, Cookie: cookie, 'Sec-Fetch-Site': 'none' }, () => false)).status, 403, 'the stream wants same-origin exactly');
-      assert.equal((await readStream(server.port, { Host: host, Cookie: cookie, 'Sec-Fetch-Site': 'same-origin', Origin: 'http://evil.example.com' }, () => false)).status, 403);
+      assert.equal((await readStream(server.port, { Host: host, 'Sec-Fetch-Site': 'same-origin' }, () => false, csrf)).status, 401);
+      assert.equal((await readStream(server.port, { Host: host, Cookie: cookie, 'Sec-Fetch-Site': 'cross-site' }, () => false, csrf)).status, 403);
+      assert.equal((await readStream(server.port, { Host: host, Cookie: cookie, 'Sec-Fetch-Site': 'none' }, () => false, csrf)).status, 403, 'the stream wants same-origin exactly');
+      assert.equal((await readStream(server.port, { Host: host, Cookie: cookie, 'Sec-Fetch-Site': 'same-origin', Origin: 'http://evil.example.com' }, () => false, csrf)).status, 403);
+      assert.equal((await readStream(server.port, { Host: host, Cookie: cookie, 'Sec-Fetch-Site': 'same-origin' }, () => false)).status, 403, 'a cookie without the CSRF token is not enough');
     } finally {
       await server.close();
     }
@@ -112,16 +115,16 @@ describe('event stream', () => {
   it('replays what a reconnecting client missed, and sends a snapshot when the epoch changed', async () => {
     const server = await demoServer();
     try {
-      const { cookie } = await login(server);
+      const { cookie, csrf } = await login(server);
       const headers = { Host: `localhost:${String(server.port)}`, Cookie: cookie, 'Sec-Fetch-Site': 'same-origin' };
       server.ctx.hub.publish('terminal', { id: 'demo-0001', changes: { lastLine: 'one' } });
       server.ctx.hub.publish('terminal', { id: 'demo-0001', changes: { lastLine: 'two' } });
       const epoch = server.ctx.hub.epoch;
-      const replay = await readStream(server.port, { ...headers, 'Last-Event-ID': `${epoch}.1` }, (t) => t.includes('two'));
+      const replay = await readStream(server.port, { ...headers, 'Last-Event-ID': `${epoch}.1` }, (t) => t.includes('two'), csrf);
       assert.doesNotMatch(replay.text, /event: snapshot/);
       assert.match(replay.text, /"lastLine":"two"/);
       assert.doesNotMatch(replay.text, /"lastLine":"one"/);
-      const stale = await readStream(server.port, { ...headers, 'Last-Event-ID': '000000000000.1' }, (t) => t.includes('event: snapshot'));
+      const stale = await readStream(server.port, { ...headers, 'Last-Event-ID': '000000000000.1' }, (t) => t.includes('event: snapshot'), csrf);
       assert.match(stale.text, /event: snapshot/);
     } finally {
       await server.close();
@@ -133,13 +136,13 @@ describe('event stream', () => {
     try {
       const session = await login(server);
       const headers = { Host: `localhost:${String(server.port)}`, Cookie: session.cookie, 'Sec-Fetch-Site': 'same-origin' };
-      const stream = readStream(server.port, headers, () => false);
+      const stream = readStream(server.port, headers, () => false, session.csrf);
       await new Promise((resolve) => setTimeout(resolve, 100));
       const out = await raw({ port: server.port, method: 'POST', path: '/api/logout', headers: pageHeaders(server, { Cookie: session.cookie, 'X-Atalaya-CSRF': session.csrf }), body: '{}' });
       assert.equal(out.status, 200);
       const { text } = await stream;
       assert.match(text, /event: shutdown/);
-      const after = await raw({ port: server.port, path: '/api/state', headers: pageHeaders(server, { Cookie: session.cookie }) });
+      const after = await raw({ port: server.port, path: '/api/state', headers: pageHeaders(server, { Cookie: session.cookie, 'X-Atalaya-CSRF': session.csrf }) });
       assert.equal(after.status, 401);
     } finally {
       await server.close();

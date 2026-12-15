@@ -82,12 +82,9 @@ export async function buildApp(ctx: Context, webDir: string = WEB_DIR): Promise<
     },
   );
 
-  // Who am I: the page calls this on load (the CSRF token lives only in memory there).
-  app.get('/api/session', (req, reply) => {
-    const session = ctx.auth.find(req.cookies[SESSION_COOKIE]);
-    if (session === null) return sendError(reply, 401, 'no_session', MESSAGES.noSession);
-    return { csrf: session.csrf, demo: ctx.source.demo, version: ctx.version };
-  });
+  // Who am I: the page calls this to check its session. It needs the cookie AND the CSRF token like every other
+  // route, and it never hands the token out: only the key exchange does.
+  app.get('/api/session', () => ({ demo: ctx.source.demo, version: ctx.version }));
 
   app.post('/api/logout', (req, reply) => {
     if (req.sessionHash !== null) {

@@ -119,7 +119,7 @@ describe('no start key, no session', () => {
 
   it('a made-up or truncated cookie is 401', async () => {
     for (const cookie of ['atalaya_session=abc', 'atalaya_session=', session.cookie.slice(0, 20), `atalaya_session=${'A'.repeat(500)}`]) {
-      const reply = await raw({ port: server.port, path: '/api/state', headers: pageHeaders(server, { Cookie: cookie }) });
+      const reply = await raw({ port: server.port, path: '/api/state', headers: pageHeaders(server, { Cookie: cookie, 'X-Atalaya-CSRF': session.csrf }) });
       assert.equal(reply.status, 401, cookie);
     }
   });

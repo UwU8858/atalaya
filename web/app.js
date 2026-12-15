@@ -308,7 +308,8 @@ const waits = new Map();
 const answered = new Map();
 /** Wait elements, kept while the wait is open so what you type survives the live updates. */
 const waitEls = new Map();
-let csrf = '';
+/** The CSRF token: handed out only by the key exchange and kept in this tab's sessionStorage (never in a cookie). */
+let csrf = readCsrf();
 let can = { answer: false, open: false };
 let folders = [];
 let selected = null;
@@ -428,6 +429,28 @@ function keepingFocus(fn) {
 // Talking to the server
 
 /** POST JSON with the CSRF token; returns { ok, status, body } (status 0 when the server did not answer). */
+function readCsrf() {
+  try {
+    return sessionStorage.getItem('atalaya-csrf') ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function saveCsrf(token) {
+  csrf = token;
+  try {
+    sessionStorage.setItem('atalaya-csrf', token);
+  } catch {
+    // Without sessionStorage the token lives in memory only: a reload then needs the link again.
+  }
+}
+
+/** GET with the CSRF token: the cookie alone proves nothing (the browser sends it to every localhost port). */
+function get(path) {
+  return fetch(path, { headers: { 'X-Atalaya-CSRF': csrf } });
+}
+
 async function send(path, payload) {
   try {
     const response = await fetch(path, {
@@ -998,7 +1021,7 @@ const openForm = $('open-form');
 
 async function loadFolders() {
   try {
-    const response = await fetch('/api/folders');
+    const response = await get('/api/folders');
     if (response.ok) folders = (await response.json()).folders ?? [];
   } catch {
     folders = [];
@@ -1113,7 +1136,8 @@ function live() {
 
 function listen() {
   events?.close();
-  events = new EventSource('/api/events');
+  // An EventSource cannot set headers: the token goes in the query (it only travels to this same server).
+  events = new EventSource(`/api/events?csrf=${encodeURIComponent(csrf)}`);
   events.addEventListener('open', live);
   events.addEventListener('snapshot', (e) => {
     conn = 'live';
@@ -1188,8 +1212,8 @@ function listen() {
 
 async function recheck() {
   try {
-    const response = await fetch('/api/session');
-    if (response.status === 401) {
+    const response = await get('/api/session');
+    if (response.status === 401 || response.status === 403) {
       conn = 'nosession';
       render();
       return;
@@ -1216,16 +1240,16 @@ async function enter() {
       conn = 'usedlink';
       return render();
     }
-    csrf = (await response.json()).csrf;
+    saveCsrf((await response.json()).csrf);
   } else {
-    const response = await fetch('/api/session');
-    if (!response.ok) {
+    // Same tab, no link: the token is the one kept from the key exchange. A new tab has none and needs the link.
+    const response = csrf === '' ? null : await get('/api/session');
+    if (response === null || !response.ok) {
       conn = 'nosession';
       return render();
     }
-    csrf = (await response.json()).csrf;
   }
-  const state = await fetch('/api/state');
+  const state = await get('/api/state');
   if (!state.ok) {
     conn = 'nosession';
     return render();

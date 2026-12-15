@@ -11,8 +11,11 @@
 //  5. GET under /api: Sec-Fetch-Site same-origin or none, and an Origin, if sent, must be our own.
 //     The event stream demands Sec-Fetch-Site: same-origin exactly.
 //  6. EVERY route needs the session cookie (-> 401) unless it was marked `public` when it was registered
-//     (health, the key exchange and the page shell), and the ones that change something also need the CSRF
-//     token (-> 403). A route that nobody marked is therefore closed: when in doubt, it says no.
+//     (health, the key exchange and the page shell), and ALL of them, reads included, also need the CSRF token
+//     (-> 403). The browser sends the cookie to every localhost port, so the cookie alone proves nothing; the
+//     token is only handed out in the answer of the key exchange and lives in the page's sessionStorage.
+//     It travels in the X-Atalaya-CSRF header, or, for the event stream (EventSource cannot set headers), in
+//     the `csrf` query parameter. A route that nobody marked is therefore closed: when in doubt, it says no.
 // Every rejection is counted by kind (never logged with its content).
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { CSRF_HEADER, SESSION_COOKIE, sameSecret } from './auth.ts';
@@ -60,6 +63,13 @@ function pathOnly(url: string): string {
 export function isCanonicalPath(route: string): boolean {
   if (!/^\/[A-Za-z0-9._~/-]*$/.test(route)) return false;
   return !route.slice(1).split('/').some((segment, i, all) => segment === '.' || segment === '..' || (segment === '' && i < all.length - 1));
+}
+
+/** One query parameter of the raw URL (what an EventSource can send instead of a header). */
+function queryParam(url: string, name: string): string | undefined {
+  const i = url.indexOf('?');
+  if (i === -1) return undefined;
+  return new URLSearchParams(url.slice(i + 1)).get(name) ?? undefined;
 }
 
 function header(req: FastifyRequest, name: string): string | undefined {
@@ -170,12 +180,10 @@ export function registerSecurity(app: FastifyInstance, ctx: Context): void {
         return reply;
       }
       req.sessionHash = session.hash;
-      if (MUTATIONS.has(req.method)) {
-        const token = header(req, CSRF_HEADER);
-        if (token === undefined || !sameSecret(token, session.csrf)) {
-          await reject(req, reply, 403, 'csrf', 'csrf', MESSAGES.csrf);
-          return reply;
-        }
+      const token = header(req, CSRF_HEADER) ?? (req.routeOptions.config.sse === true ? queryParam(req.url, 'csrf') : undefined);
+      if (token === undefined || !sameSecret(token, session.csrf)) {
+        await reject(req, reply, 403, 'csrf', 'csrf', MESSAGES.csrf);
+        return reply;
       }
     }
   });

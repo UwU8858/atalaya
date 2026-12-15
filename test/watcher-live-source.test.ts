@@ -98,9 +98,9 @@ describe('createLiveSource', () => {
     canned([entry('busy')]);
     const server = await startServer({ port: 0, version: '0.0.0-test', live: { home: root, claudeDir: claude.claudeDir, claudeExecutable: fakeClaudePath, timings: { groupMs: 10 } } });
     try {
-      const { cookie } = await login(server);
+      const { cookie, csrf } = await login(server);
       await sleep(600);
-      const reply = await raw({ port: server.port, path: '/api/state', headers: pageHeaders(server, { Cookie: cookie }) });
+      const reply = await raw({ port: server.port, path: '/api/state', headers: pageHeaders(server, { Cookie: cookie, 'X-Atalaya-CSRF': csrf }) });
       const body = JSON.parse(reply.text) as { health: string; terminals: { state: string }[]; flows: Record<string, { kind: string }[]> };
       assert.equal(body.health, 'ok');
       assert.deepEqual(body.terminals.map((x) => x.state), ['working']);
@@ -126,10 +126,10 @@ describe('health over the event stream', () => {
     const source: StateSource = { demo: false, health: () => health, terminals: () => [], flows: () => ({}), start: () => undefined, stop: () => undefined };
     const server = await startServer({ port: 0, version: '0.0.0-test', source });
     try {
-      const { cookie } = await login(server);
+      const { cookie, csrf } = await login(server);
       const text = await new Promise<string>((resolve, reject) => {
         let seen = '';
-        const req = http.get({ host: '127.0.0.1', port: server.port, path: '/api/events', headers: pageHeaders(server, { Cookie: cookie }) }, (res) => {
+        const req = http.get({ host: '127.0.0.1', port: server.port, path: `/api/events?csrf=${csrf}`, headers: pageHeaders(server, { Cookie: cookie, 'X-Atalaya-CSRF': csrf }) }, (res) => {
           res.on('data', (chunk: Buffer) => {
             seen += chunk.toString('utf8');
             if (seen.includes('event: health')) {

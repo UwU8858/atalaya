@@ -38,6 +38,7 @@ export default defineConfig(
         window: 'readonly',
         navigator: 'readonly',
         localStorage: 'readonly',
+        sessionStorage: 'readonly',
         location: 'readonly',
         history: 'readonly',
         fetch: 'readonly',

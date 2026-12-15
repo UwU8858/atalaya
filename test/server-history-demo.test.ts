@@ -56,7 +56,7 @@ describe('demo waits and lanes', () => {
     const server = await demoServer();
     try {
       const { cookie, csrf } = await login(server);
-      const state = JSON.parse((await raw({ port: server.port, path: '/api/state', headers: pageHeaders(server, { Cookie: cookie }) })).text) as {
+      const state = JSON.parse((await raw({ port: server.port, path: '/api/state', headers: pageHeaders(server, { Cookie: cookie, 'X-Atalaya-CSRF': csrf }) })).text) as {
         waits: { id: string }[];
         history: Record<string, unknown[]>;
         can: unknown;
@@ -65,7 +65,7 @@ describe('demo waits and lanes', () => {
       assert.equal(Object.keys(state.history).length, 5);
       assert.ok((state.history['demo-0001']?.length ?? 0) > 1);
       assert.deepEqual(state.can, { answer: false, open: false });
-      const folders = JSON.parse((await raw({ port: server.port, path: '/api/folders', headers: pageHeaders(server, { Cookie: cookie }) })).text) as { folders: unknown[]; canOpen: boolean };
+      const folders = JSON.parse((await raw({ port: server.port, path: '/api/folders', headers: pageHeaders(server, { Cookie: cookie, 'X-Atalaya-CSRF': csrf }) })).text) as { folders: unknown[]; canOpen: boolean };
       assert.deepEqual(folders, { folders: DEMO_FOLDERS, canOpen: false });
       const id = state.waits[0]?.id ?? '';
       const reply = await raw({
