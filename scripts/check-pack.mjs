@@ -10,7 +10,8 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const root = path.resolve(import.meta.dirname, '..');
-const work = mkdtempSync(path.join(tmpdir(), 'atalaya-pack-'));
+// A Unix socket path is limited to about 104 characters on macOS, and its temporary folder is long: use /tmp there.
+const work = mkdtempSync(path.join(process.platform === 'darwin' ? '/tmp' : tmpdir(), 'atalaya-pack-'));
 const problems = [];
 const check = (ok, what) => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`);
@@ -100,7 +101,7 @@ const until = Date.now() + 10000;
 while (server.ctx.waits.list().length === 0 && Date.now() < until) await new Promise((r) => setTimeout(r, 25));
 const wait = server.ctx.waits.list()[0];
 const answered = wait === undefined ? null : server.ctx.waits.answer(wait.id, { decision: 'allow' });
-const code = await new Promise((resolve) => run.on('close', resolve));
+const code = await Promise.race([new Promise((resolve) => run.on('close', resolve)), new Promise((resolve) => setTimeout(() => { run.kill(); resolve('timeout'); }, 15000))]);
 await server.close();
 console.log(JSON.stringify({ sawWait: wait !== undefined, answered: answered?.ok ?? false, code, stdout, stderr }));
 process.exit(0);
