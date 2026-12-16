@@ -1,7 +1,7 @@
 // The `atalaya` command: starts the server, prints the link and opens the browser.
 //   atalaya [--port <n>] [--demo] [--folder <dir>]... [--view-only] [--no-open] [--help] [--version]
 import { readFileSync, realpathSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { stateDirectory } from '../plugin/hooks/protocol.ts';
 import { FolderConfigError } from './actions/folders.ts';
@@ -10,6 +10,7 @@ import { packageRoot } from './util/root.ts';
 import { DEFAULT_PORT, parsePort } from './server/config.ts';
 import { DEFAULT_BUDGET_PER_RUN, MAX_BUDGET_PER_RUN } from './shared/constants.ts';
 import { findPlugin } from './compare/plugin.ts';
+import { Claude, claudeNotice } from './watcher/claude.ts';
 import { startServer } from './server/listen.ts';
 
 interface CliOptions {
@@ -169,6 +170,10 @@ export async function main(argv: readonly string[]): Promise<number> {
   if (!parsed.demo && !parsed.viewOnly) {
     console.log(`To answer from here, start Claude Code with the plugin:  claude --plugin-dir ${path.join(packageRoot(), 'plugin')}`);
     console.log('Without it Atalaya still shows your terminals, but cannot answer them.\n');
+  }
+  if (!parsed.demo) {
+    const warning = await claudeNotice(new Claude({ home: homedir(), cwd: tmpdir() }));
+    if (warning !== null) console.warn(`Warning: ${warning}\n`);
   }
   console.log('Press Ctrl+C to stop.');
   // The key never goes on a command line: the browser opens a private file that redirects to the link.

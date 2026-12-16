@@ -104,3 +104,35 @@ export class Claude {
     return m?.[1] ?? null;
   }
 }
+
+/** The Claude Code version Atalaya was tried with (the README and docs/how-it-works.md say the same). */
+export const TESTED_CLAUDE_VERSION = '2.1.347';
+
+function olderThan(version: string, than: string): boolean {
+  const a = version.split('.').map(Number);
+  const b = than.split('.').map(Number);
+  for (let i = 0; i < 3; i++) {
+    const x = a[i] ?? 0;
+    const y = b[i] ?? 0;
+    if (x !== y) return x < y;
+  }
+  return false;
+}
+
+/**
+ * The warning printed at start, or null when all is well: Claude Code is not installed, its version cannot be read, or it is
+ * older than the one Atalaya was tried with. Only `version` and `executable` of the Claude are used.
+ */
+export async function claudeNotice(claude: Pick<Claude, 'executable' | 'version'>): Promise<string | null> {
+  if (claude.executable === null) {
+    return 'Claude Code was not found on this computer (no `claude` in the PATH), so there is nothing to show yet. Install it, or try --demo.';
+  }
+  const version = await claude.version();
+  if (version === null) {
+    return `Could not read the version of Claude Code (${claude.executable} --version failed). Atalaya was tried with ${TESTED_CLAUDE_VERSION}; terminals may not show right.`;
+  }
+  if (olderThan(version, TESTED_CLAUDE_VERSION)) {
+    return `Claude Code ${version} is older than ${TESTED_CLAUDE_VERSION}, the one Atalaya was tried with: some terminals may not show right. Update Claude Code.`;
+  }
+  return null;
+}
