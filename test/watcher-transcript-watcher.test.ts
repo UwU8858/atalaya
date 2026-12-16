@@ -130,7 +130,11 @@ describe('TranscriptWatcher', () => {
     await writeFile(first, '{}\n');
     await sleep(100);
     assert.deepEqual(changes, []);
-    watcher.flush();
+    // The operating system may be slow to report the file (macOS runners): flush until it has.
+    for (const until = Date.now() + 3_000; changes.length === 0 && Date.now() < until; ) {
+      watcher.flush();
+      await sleep(25);
+    }
     assert.deepEqual(changes, [[first]]);
     await writeFile(path.join(root, 'two.jsonl'), '{}\n');
     await sleep(100);
