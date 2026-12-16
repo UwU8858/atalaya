@@ -1,3 +1,4 @@
+// @ts-check
 // The parts of the Compare view that decide what to say, with no page in them, so they can be tested on their own:
 // how money is written, which option gets a mark, and the sentence at the top of the result.
 
@@ -48,7 +49,7 @@ export function takeaway(result, t) {
   }
   const best = sorted(result).find((a) => a.kind !== 'baseline' && a.attempts.length > 0);
   const baseRate = base === undefined ? null : rate(base);
-  if (best === undefined || baseRate === null || rate(best) < baseRate || best.verdict === 'worse') return [t.takeNone, t.takeLook(design), rec];
+  if (best === undefined || baseRate === null || (rate(best) ?? 0) < baseRate || best.verdict === 'worse') return [t.takeNone, t.takeLook(design), rec];
   const counts = result.arms.map((a) => a.attempts.length).filter((n) => n > 0);
   return [t.takeNoWinner(Math.min(...counts)), t.takeLook(design), rec];
 }

@@ -1,3 +1,4 @@
+// @ts-check
 // Words of the Compare view, English and Spanish. Same rule as app.js: text only, no HTML.
 import { money as usd } from './compare-logic.js';
 

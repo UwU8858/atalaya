@@ -1,3 +1,4 @@
+// @ts-check
 // The Compare view: the "found a repository" card, the confirmation before anything is run, the progress, and the
 // result (one column per option, Claude alone first; the rows line up so each thing is read from side to side).
 //  - Text is set with textContent only (Trusted Types is on). Diffs and everything else from the plugin's files are text.
@@ -13,7 +14,7 @@ export function createCompare(host) {
   const L = () => CMP[host.lang()];
   const secs = (n) => (n === null ? '–' : host.span(n * 1000));
 
-  let summary = { pluginFound: true, canRun: true, busyId: null, offers: [], problem: null, lastError: null };
+  let summary = /** @type {import('../src/shared/compare.ts').CompareSummary} */ ({ pluginFound: true, canRun: true, busyId: null, offers: [], problem: null, lastError: null, budgetPerRun: null });
   let open = false;
   let sel = null;
   let attempt = 1;

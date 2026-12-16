@@ -2,7 +2,7 @@
 // The browser's own append() turns null into the text "null" (the page's el() helper skips it, append does not),
 // so no argument of a native .append(...) call may fall back to null or undefined.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 
@@ -44,7 +44,7 @@ describe('native append() never receives null', () => {
   it('finds the arguments of an append call (self-check)', () => {
     assert.deepEqual(appendArguments("x.append(el('p', {}), a ? b : null)"), ["el('p', {})", 'a ? b : null']);
   });
-  for (const file of ['compare.js', 'app.js']) {
+  for (const file of ['compare.js', 'app.js', ...readdirSync(path.join(web, 'lib')).map((f) => `lib/${f}`)]) {
     it(`${file}: no append argument falls back to null or undefined`, () => {
       const bad = appendArguments(readFileSync(path.join(web, file), 'utf8')).filter((arg) => /:\s*(null|undefined)\s*$/.test(arg) || /^(null|undefined)$/.test(arg));
       assert.deepEqual(bad, []);

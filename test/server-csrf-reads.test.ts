@@ -73,7 +73,7 @@ describe('the CSRF token is needed to read too', () => {
 
 describe('the page', () => {
   it('keeps the token in sessionStorage, sends it on every read and in the event stream, and never asks the server for it', () => {
-    const page = readFileSync(path.join(WEB_DIR, 'app.js'), 'utf8');
+    const page = ['lib/state.js', 'lib/api.js', 'lib/live.js'].map((f) => readFileSync(path.join(WEB_DIR, f), 'utf8')).join('\n');
     assert.match(page, /sessionStorage\.setItem\('atalaya-csrf'/);
     assert.match(page, /new EventSource\(`\/api\/events\?csrf=/);
     // Every call to the API goes through get() or send(), which carry the header; the only bare fetch is the key exchange.

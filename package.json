@@ -30,7 +30,7 @@
     "prepack": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && npm run build",
     "prepublishOnly": "npm run verify && npm run check:pack",
     "check:pack": "node scripts/check-pack.mjs",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.web.json",
     "lint": "eslint --max-warnings 0 .",
     "test": "node scripts/run-tests.mjs",
     "test:browser": "node scripts/run-tests.mjs --browser",

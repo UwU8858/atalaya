@@ -1,0 +1,18 @@
+{
+  // The browser code (web/) is plain JavaScript checked by TypeScript through `// @ts-check` and JSDoc.
+  // Parameters without a type are allowed (noImplicitAny off); everything else stays strict.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "allowImportingTsExtensions": true,
+    "checkJs": true,
+    "noImplicitAny": false,
+    "erasableSyntaxOnly": false,
+    "verbatimModuleSyntax": false,
+    "rewriteRelativeImportExtensions": false,
+    "types": [],
+    "noUncheckedIndexedAccess": false,
+    "noImplicitReturns": false
+  },
+  "include": ["web"]
+}
