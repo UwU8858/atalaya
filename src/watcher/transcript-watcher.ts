@@ -5,7 +5,7 @@
 // workflow) are reported when they appear so the caller can scan them. With no changes there is no work:
 // at rest it uses no CPU. If inotify fails, `failures` goes up and the caller should fall back to
 // more frequent full scans.
-import { watch, type FSWatcher } from 'node:fs';
+import { existsSync, watch, type FSWatcher } from 'node:fs';
 import path from 'node:path';
 
 export interface TranscriptWatcherOptions {
@@ -70,8 +70,9 @@ export class TranscriptWatcher {
         const fullPath = path.join(folder, name);
         if (this.#extensions.some((extension) => name.endsWith(extension))) {
           this.#markDirty(fullPath);
-        } else if (type === 'rename' && !name.includes('.')) {
-          // Could be a new folder (session, subagents/, workflows/...): let the caller scan it.
+        } else if (type === 'rename' && !name.includes('.') && existsSync(fullPath)) {
+          // Could be a new folder (session, subagents/, workflows/...): let the caller scan it. It must exist: macOS also
+          // reports the watched folder's own name (and names of things that just went away), which are no new folder.
           this.#options.onNewFolder(fullPath);
         }
       });
