@@ -17,7 +17,7 @@ const root = path.resolve(import.meta.dirname, '..');
 /** The coverage the tests must reach (lines, branches, functions), in percent. Raise it, never lower it. */
 const MIN_COVERAGE = { lines: 90, branches: 80, functions: 90 };
 /** The share of the page's scripts (web/) that the browser tests must run, in percent. Raise it, never lower it. */
-const MIN_WEB_COVERAGE = 75;
+const MIN_WEB_COVERAGE = 85;
 
 const flags = process.argv.slice(2).filter((arg) => arg.startsWith('--'));
 const files = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));

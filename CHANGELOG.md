@@ -3,6 +3,33 @@
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/) (while it is 0.x, a minor version may change things).
 
+## 0.2.1 - 2026-12-15
+
+From the third independent review.
+
+### Changed
+- **The front page is only about terminals.** Offers (and their words: offer, reputation levels, prices) are no longer cards
+  above the terminal list; they live behind the Compare button, whose badge counts the ones waiting for a yes. Compare opens
+  on the offer waiting, not on a finished comparison.
+- An offer without a task is named "Offer in demo-api · 3:30" (time only if made today), not a long date that looked like an error.
+- README: the Compare section is one line with a link to `docs/compare.md`; Claude Code 2.1 or newer is stated (tested with
+  2.1.347); `SECURITY.md` no longer says things twice.
+- `engines` and the start guard say Node `>=24.11`, the lowest one CI runs.
+
+### Fixed
+- `atalaya` run from a checkout ran an old `dist/` left by `npm run build` or `npm run check:pack`; it now runs `src/` when it exists.
+- `npm audit` no longer shows the minimatch advisory (the override was pinned to an affected version).
+- The warning of `scripts/scan-secrets.mjs` pointed to the wrong document.
+
+### Added
+- A warning at start when Claude Code is not found, its version cannot be read, or it is older than the tested 2.1.347.
+- Browser tests of answering (each kind of ask, every outcome), the "Open a terminal" form, the live connection (every event,
+  reconnecting, a used link) and Compare when it cannot run. The web coverage minimum goes from 75 % to 85 % (it is about 93 %).
+- `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` points the browser tests at a Chromium of your choice (CONTRIBUTING).
+
+### Removed
+- Code nothing used (`isId8`, `createEmptySource`, the offer cards of the list) and exports only used inside their own file.
+
 ## 0.2.0 - 2026-12-15
 
 From the second independent review.

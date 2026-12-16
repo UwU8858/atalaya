@@ -64,8 +64,44 @@ export interface Opened {
   readonly problems: string[];
 }
 
+export interface OpenOptions {
+  readonly width?: number;
+  readonly height?: number;
+  readonly dark?: boolean;
+  readonly locale?: string;
+  /** Replace the page's EventSource with one the test drives: `emit(page, 'wait', {...})`, `failStream(page)`. */
+  readonly fakeEvents?: boolean;
+  /** Change the first state the page loads (for example to say it is not the demo, so it really sends answers). */
+  readonly patchState?: (state: Record<string, unknown>) => Record<string, unknown>;
+}
+
+/** What replaces EventSource in the page: instances are kept in window.__sources, and window.__emit(type, data) talks to all of them. */
+const FAKE_EVENT_SOURCE = `(() => {
+  const sources = [];
+  class FakeEventSource {
+    constructor(url) { this.url = url; this.readyState = 1; this.listeners = {}; sources.push(this); }
+    addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
+    close() { this.readyState = 2; }
+  }
+  FakeEventSource.CONNECTING = 0; FakeEventSource.OPEN = 1; FakeEventSource.CLOSED = 2;
+  window.EventSource = FakeEventSource;
+  window.__sources = sources;
+  window.__emit = (type, data) => { for (const s of sources) for (const fn of s.listeners[type] ?? []) fn({ data: JSON.stringify(data) }); };
+  window.__fail = (closed) => { const s = sources[sources.length - 1]; s.readyState = closed ? 2 : 0; for (const fn of s.listeners.error ?? []) fn({}); };
+})();`;
+
+/** Sends an event, as the server would, to a page opened with `fakeEvents`. */
+export async function emit(page: Page, type: string, data: unknown): Promise<void> {
+  await page.evaluate(([t, d]) => { (window as unknown as { __emit(t: string, d: unknown): void }).__emit(t as string, d); }, [type, data]);
+}
+
+/** The event stream of a page opened with `fakeEvents` breaks: still trying (`closed` false) or closed by the browser. */
+export async function failStream(page: Page, closed = false): Promise<void> {
+  await page.evaluate((c) => { (window as unknown as { __fail(c: boolean): void }).__fail(c); }, closed);
+}
+
 /** A page at the given size and colour scheme, already on the demo. Waits until the terminals are drawn. */
-export async function open(browser: Browser, demo: Demo, options: { width?: number; height?: number; dark?: boolean; locale?: string } = {}): Promise<Opened> {
+export async function open(browser: Browser, demo: Demo, options: OpenOptions = {}): Promise<Opened> {
   const context = await browser.newContext({
     viewport: { width: options.width ?? 1440, height: options.height ?? 900 },
     colorScheme: options.dark === true ? 'dark' : 'light',
@@ -96,6 +132,14 @@ export async function open(browser: Browser, demo: Demo, options: { width?: numb
       }
       await close(options);
     };
+  }
+  if (options.fakeEvents === true) await page.addInitScript(FAKE_EVENT_SOURCE);
+  const patch = options.patchState;
+  if (patch !== undefined) {
+    await page.route('**/api/state', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: patch((await response.json()) as Record<string, unknown>) });
+    });
   }
   await page.goto(demo.url);
   await page.waitForSelector('.card');

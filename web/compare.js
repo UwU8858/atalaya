@@ -128,9 +128,8 @@ export function createCompare(host) {
   }
 
   function pendingView(offer) {
-    const t = L();
     const card = el('ul', { class: 'cards' }, offerCard(offer));
-    return el('section', { class: 'panel' }, el('h3', { class: 'panel-title', text: t.offerFound(offer.candidates.length) }), card);
+    return el('section', { class: 'panel' }, card);
   }
 
   function emptyView() {

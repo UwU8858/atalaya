@@ -1,6 +1,6 @@
 name: Release
 
-# A tag like v0.2.0 publishes the package to npm WITH provenance, but only when the repository has the secret NPM_TOKEN.
+# A tag like v0.2.1 publishes the package to npm WITH provenance, but only when the repository has the secret NPM_TOKEN.
 # Without it the job says so and does nothing (it never fails the tag). The owner of the npm account creates the token:
 # see docs/releasing.md.
 on:

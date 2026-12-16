@@ -24,7 +24,9 @@ async function demo() {
   return { url, stop: () => child.kill() };
 }
 
-const browser = await chromium.launch();
+// PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH, when set, is the Chromium to use (as in the browser tests).
+const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
+const browser = await chromium.launch(executablePath ? { executablePath } : {});
 async function page(options, body) {
   const server = await demo(); // the start link works once: one server per picture
   const context = await browser.newContext({ reducedMotion: 'reduce', deviceScaleFactor: 1, ...options });
@@ -49,7 +51,7 @@ async function caption(tab, words, step) {
     const set = (k, v) => box.style.setProperty(k, v);
     set('position', 'fixed');
     set('left', '24px');
-    set('top', '16px');
+    set('bottom', '16px');
     set('z-index', '99');
     set('background', '#0e131a');
     set('color', '#fff');

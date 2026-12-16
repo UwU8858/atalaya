@@ -15,8 +15,9 @@ one, and nothing runs until you say yes.
 
 ## The flow, in three steps
 
-1. **An offer shows up** as a badge on the Compare button and a card in the list: "Found 2 repositories for this. See the
-   difference? ≈ $4.20", with **Compare** and **Dismiss**.
+1. **An offer shows up** as a number on the Compare button (the main page stays about terminals). Open Compare and the offer
+   waiting for a yes is the first thing there: "Found 2 repositories for this. See the difference? ≈ $4.20", with
+   **Compare** and **Dismiss**. An offer without a task is named "Offer in <project> · <time>".
 2. **You confirm.** A dialog shows the estimated cost, who will be tried, how much each one can be trusted and the
    safety-scan risk of each, and warns that code written by other people will run on this computer. Only its button starts
    anything. **This is the only thing in Atalaya that spends money.** It runs

@@ -3,8 +3,8 @@
 1. Work on a branch, update `CHANGELOG.md` and the version in `package.json`, and make `npm run verify` and
    `npm run check:pack` pass.
 2. Merge to `main` with a fast-forward and wait for the CI there to be green (Linux, macOS, Windows message).
-3. Tag it and push the tag: `git tag v0.2.0 && git push origin refs/tags/v0.2.0`, then create the GitHub release with the
-   notes of the CHANGELOG (`gh release create v0.2.0 --notes-file ...`).
+3. Tag it and push the tag: `git tag v0.2.1 && git push origin refs/tags/v0.2.1`, then create the GitHub release with the
+   notes of the CHANGELOG (`gh release create v0.2.1 --notes-file ...`).
 
 ## npm
 
