@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import type { Browser } from 'playwright-core';
-import { launch, open, startDemo } from './helpers.ts';
+import { launch, open, overflowsSideways, startDemo } from './helpers.ts';
 
 let browser: Browser;
 before(async () => {
@@ -39,4 +39,32 @@ describe('the Compare columns', () => {
       await demo.stop();
     }
   });
+});
+
+describe('an offer without a task in the Compare view', () => {
+  for (const [name, width, height] of [['desktop', 1440, 900], ['phone', 390, 844]] as const) {
+    it(`the title line and the picker fit and have words at ${String(width)} px`, async () => {
+      const demo = await startDemo();
+      const { page, context } = await open(browser, demo, { width, height });
+      try {
+        await page.click('#compare-btn');
+        await page.waitForSelector('[data-k="cmp-pick"]');
+        await page.selectOption('[data-k="cmp-pick"]', '20261215-093000-0a5e11');
+        await page.waitForSelector('.panel');
+        assert.ok(!(await overflowsSideways(page)), `no sideways scroll on the ${name}`);
+        const summary = (await page.locator('.cmp-top .summary').innerText()).trim();
+        assert.match(summary, /^demo-api · .*2026/);
+        const box = await page.locator('.cmp-top .summary').boundingBox();
+        assert.ok(box !== null && box.x >= 0 && box.x + box.width <= width, 'the line stays inside the screen');
+        await page.locator('#view-compare [data-k="offer-compare-20261215-093000-0a5e11"]').click();
+        await page.waitForSelector('#compare-dialog[open]');
+        assert.ok(!(await overflowsSideways(page)), 'the dialog does not push the page sideways');
+        const dialogBox = await page.locator('#compare-dialog').boundingBox();
+        assert.ok(dialogBox !== null && dialogBox.x >= 0 && dialogBox.x + dialogBox.width <= width, 'the dialog stays inside the screen');
+      } finally {
+        await context.close();
+        await demo.stop();
+      }
+    });
+  }
 });

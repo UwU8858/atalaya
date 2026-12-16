@@ -26,6 +26,18 @@ interface Logic {
   starsText(n: number): string;
   agoText(ms: number, now: number, lang: string, today: string): string;
   reputationLine(rep: Rep | null | undefined, now: number, lang: string, w: Words): string;
+  offerWhen(offer: OfferLike, lang: string): string;
+  offerLabel(offer: OfferLike, lang: string, t: Words, name?: string): string;
+  offerSummary(offer: OfferLike, lang: string, t: Words, name?: string): string;
+  offerIntro(offer: OfferLike, lang: string, t: Words): string;
+}
+interface OfferLike {
+  id: string;
+  project: string;
+  task: string;
+  createdMs: number;
+  candidates: unknown[];
+  estimateUsd: number | null;
 }
 interface Rep {
   stars: number | null;
@@ -168,5 +180,41 @@ describe('the reputation line', () => {
   });
   it('has a word for every trust level in both languages', () => {
     for (const lang of ['en', 'es'] as const) for (const level of ['official', 'established', 'emerging', 'unknown', 'stale']) assert.equal(typeof (w(lang).trust as Record<string, string>)[level], 'string');
+  });
+});
+
+describe('naming an offer that came without a task', () => {
+  const offer = (over: Partial<OfferLike> = {}): OfferLike => ({ id: '20261215-093000-0a5e11', project: 'demo-api', task: '', createdMs: Date.UTC(2026, 11, 15, 9, 30), candidates: [{}, {}], estimateUsd: 2.1, ...over });
+  const bad = /[:·]\s*$|^\s*[:·]|undefined|null|^$|:\s*:|·\s*·/;
+  it('uses the task when there is one', () => {
+    assert.equal(logic.offerLabel(offer({ task: 'Fix the date' }), 'en', en), 'Fix the date');
+    assert.equal(logic.offerSummary(offer({ task: 'Fix the date' }), 'en', en), 'demo-api · Fix the date');
+  });
+  it('falls back to the project and the date, never an empty text or a hanging separator', () => {
+    for (const lang of ['en', 'es'] as const) {
+      const t = text.CMP[lang];
+      for (const o of [offer(), offer({ task: '   ' }), offer({ project: '' }), offer({ createdMs: 0 }), offer({ project: '', createdMs: 0 })]) {
+        for (const s of [logic.offerLabel(o, lang, t), logic.offerSummary(o, lang, t), logic.offerIntro(o, lang, t)]) assert.doesNotMatch(s, bad, `${lang}: "${s}"`);
+      }
+    }
+    assert.match(logic.offerLabel(offer(), 'en', en), /^demo-api · .*2026/);
+    assert.equal(logic.offerLabel(offer({ project: '', createdMs: 0 }), 'en', en), 'Offer');
+  });
+  it('uses the name of the result when it is known and the offer has no task', () => {
+    assert.equal(logic.offerLabel(offer(), 'en', en, 'date-fix'), 'demo-api · date-fix');
+  });
+  it('the dialog line names project, date, candidates and cost', () => {
+    const line = logic.offerIntro(offer(), 'en', en);
+    assert.match(line, /demo-api/);
+    assert.match(line, /2026/);
+    assert.match(line, /2 candidates/);
+    assert.match(line, /\$2\.10/);
+    assert.match(logic.offerIntro(offer({ candidates: [{}], estimateUsd: null }), 'es', text.CMP.es), /1 candidato(?!s)/);
+    assert.equal(logic.offerIntro(offer({ task: 'Fix the date' }), 'en', en), 'Task: Fix the date');
+  });
+  it('two offers of the same project are told apart by their date', () => {
+    const a = logic.offerLabel(offer(), 'en', en);
+    const b = logic.offerLabel(offer({ createdMs: Date.UTC(2026, 11, 14, 16, 5) }), 'en', en);
+    assert.notEqual(a, b);
   });
 });

@@ -4,7 +4,7 @@ import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { parseArgs } from '../src/cli.ts';
-import { createDemoCompare, DEMO_OFFER_ID } from '../src/compare/demo.ts';
+import { createDemoCompare, DEMO_OFFER_ID, NO_TASK_OFFER_ID } from '../src/compare/demo.ts';
 import { acceptsBudget, checkPluginDir, findPlugin } from '../src/compare/plugin.ts';
 import { CompareService, pluginActions } from '../src/compare/service.ts';
 import { readOffers, readResult } from '../src/compare/store.ts';
@@ -147,12 +147,13 @@ describe('running the plugin', { skip: !hasPython }, () => {
 });
 
 describe('the demo data', () => {
-  it('has a waiting design offer and three finished comparisons (design, code, and a small one without a clear winner), and runs on pretend', async () => {
+  it('has a waiting design offer, a waiting one with no task and three finished comparisons (design, code, and a small one without a clear winner), and runs on pretend', async () => {
     const demo = createDemoCompare({ stepMs: 2 });
     try {
       const before = readOffers(demo.dataDir).offers;
-      assert.equal(before.length, 4);
+      assert.equal(before.length, 5);
       assert.equal(before.find((o) => o.id === DEMO_OFFER_ID)?.status, 'pending');
+      assert.equal(before.find((o) => o.id === NO_TASK_OFFER_ID)?.task, '');
       const done = before.filter((o) => o.status === 'done');
       const kinds = done.map((o) => (readResult(demo.dataDir, o.id) as { taskKind: string }).taskKind).sort();
       assert.deepEqual(kinds, ['code', 'code', 'design']);

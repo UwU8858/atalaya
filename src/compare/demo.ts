@@ -11,6 +11,8 @@ export const DEMO_OFFER_ID = '20261215-101500-a1b2c3';
 const DESIGN_DONE_ID = '20261213-091000-d35a10';
 const CODE_DONE_ID = '20261214-163000-c0de01';
 const QUICK_DONE_ID = '20261215-084500-71a1e5';
+/** An offer that came with no task text (the plugin may leave it out of its log): the page must still tell it apart. */
+export const NO_TASK_OFFER_ID = '20261215-093000-0a5e11';
 
 type Style = 'plain' | 'warm' | 'dark';
 interface Arm {
@@ -278,6 +280,7 @@ export function createDemoCompare(options: { stepMs?: number } = {}): DemoCompar
   add(offerRecord(CODE_DONE_ID, 'code', 'done', { results_path: doneCode.resultsPath, progress_path: doneCode.progressPath, measured_cost_usd: 2.07 }));
   add(offerRecord(DESIGN_DONE_ID, 'design', 'done', { results_path: doneDesign.resultsPath, progress_path: doneDesign.progressPath, measured_cost_usd: 4.05 }));
   add(offerRecord(QUICK_DONE_ID, 'code', 'done', { ...quickOffer, results_path: doneQuick.resultsPath, progress_path: doneQuick.progressPath, measured_cost_usd: 0.019 }));
+  add(offerRecord(NO_TASK_OFFER_ID, 'code', 'pending', { task: undefined, project: 'demo-api' }));
   add(offerRecord(DEMO_OFFER_ID, 'design', 'pending'));
   const timers = new Set<NodeJS.Timeout>();
   let closed = false;

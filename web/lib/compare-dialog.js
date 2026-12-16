@@ -1,7 +1,7 @@
 // @ts-check
 // The Compare view, part 2: the two dialogs. One asks before anything is run (the only thing that spends money), the other
 // shows what to type to adopt an option.
-import { money, starsText } from '../compare-logic.js';
+import { money, offerIntro, starsText } from '../compare-logic.js';
 
 export function createDialogs(host, S, L, act) {
   const { el, $ } = host;
@@ -15,7 +15,7 @@ export function createDialogs(host, S, L, act) {
     const form = el('form', { method: 'dialog', novalidate: true });
     form.append(
       el('h2', { id: 'compare-title', text: t.confirmTitle }),
-      el('p', { class: 'dialog-intro', text: `${t.task}: ${offer.task}` }),
+      el('p', { class: 'dialog-intro', text: offerIntro(offer, host.lang(), t) }),
       el(
         'div',
         { class: 'estimate' },

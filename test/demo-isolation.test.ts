@@ -33,7 +33,40 @@ function fakePlugin(): { dir: string; marker: string } {
   return { dir, marker };
 }
 
+/** A decoy "real" plugin installed the way Claude Code installs it (marketplace and all) in a fake home, and a decoy `claude`. Both leave a marker if they run. */
+function decoyInstall(): { home: string; marker: string; claudeBin: string } {
+  const home = tempDir('home');
+  const marker = path.join(tempDir('marker'), 'ran');
+  const install = path.join(home, '.claude', 'plugins', 'cache', 'critical-thinking-claude', 'critical-thinking', '0.4.0');
+  mkdirSync(path.join(install, 'scripts'), { recursive: true });
+  for (const name of ['offer.py', 'run.py']) {
+    writeFileSync(path.join(install, 'scripts', name), `#!/bin/sh\necho plugin > "${marker}"\n`);
+    chmodSync(path.join(install, 'scripts', name), 0o755);
+  }
+  writeFileSync(path.join(home, '.claude', 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins: { 'critical-thinking@critical-thinking-claude': [{ installPath: install }] } }));
+  const claudeBin = path.join(tempDir('bin'), 'claude');
+  writeFileSync(claudeBin, `#!/bin/sh\necho claude > "${marker}"\n`);
+  chmodSync(claudeBin, 0o755);
+  return { home, marker, claudeBin };
+}
+
 describe('the demo ignores real data and the real plugin', () => {
+  it('a real plugin installed in HOME and a decoy CT_CLAUDE_BIN: the demo pretends and nothing of them runs', async () => {
+    const decoy = decoyInstall();
+    const server = await startServer({ port: 0, version: '0.0.0-test', demo: true, home: decoy.home, compare: { claudeBin: decoy.claudeBin, pollMs: 50 } });
+    open.push(server);
+    const auth = await login(server);
+    const headers = { Host: `localhost:${String(server.port)}`, 'Sec-Fetch-Site': 'same-origin', Cookie: auth.cookie, 'X-Atalaya-CSRF': auth.csrf };
+    const summary = JSON.parse((await raw({ port: server.port, path: '/api/compare', headers })).text) as { offers: { id: string; status: string }[] };
+    const pending = summary.offers.filter((o) => o.status === 'pending');
+    assert.ok(pending.length >= 1);
+    for (const offer of pending) {
+      await raw({ port: server.port, method: 'POST', path: `/api/compare/${offer.id}/run`, headers: pageHeaders(server, { Cookie: auth.cookie, 'X-Atalaya-CSRF': auth.csrf }), body: JSON.stringify({ confirm: true }) });
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    assert.equal(existsSync(decoy.marker), false, 'the decoy plugin or the decoy claude ran in demo mode');
+  });
+
   it('startServer in demo mode: data folder and plugin options change nothing and nothing real runs', async () => {
     const plugin = fakePlugin();
     const data = makeData({ offers: [offerRecord(REAL_ID, 'pending', { task: CANARY })] });

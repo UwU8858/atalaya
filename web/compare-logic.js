@@ -93,3 +93,39 @@ export function reputationParts(rep, now, lang, w) {
 }
 
 export const reputationLine = (rep, now, lang, w) => [...reputationParts(rep, now, lang, w), ...(rep === null || rep === undefined ? [] : [w.trust[rep.trust]])].join(' · ');
+
+// -------------------------------------------------------------------------------------------------------------
+// Telling offers apart. The task text is optional (the plugin may keep it out of its log), so an offer is named by its
+// task when it has one, and otherwise by its project and the date it was made. Never an empty text, never a "·" or
+// a ":" with nothing after it.
+
+const clean = (s) => (typeof s === 'string' ? s.trim() : '');
+
+/** "Dec 15, 2026, 9:30 AM" in the language of the page; '' when the offer has no date. */
+export function offerWhen(offer, lang) {
+  if (!Number.isFinite(offer.createdMs) || offer.createdMs <= 0) return '';
+  return new Intl.DateTimeFormat(lang === 'es' ? 'es' : 'en', { dateStyle: 'medium', timeStyle: 'short' }).format(offer.createdMs);
+}
+
+/** The name of an offer: its task, else "project · date" (or the name of its result), else the word "Offer". */
+export function offerLabel(offer, lang, t, name = '') {
+  const task = clean(offer.task);
+  if (task !== '') return task;
+  const parts = [clean(offer.project), clean(name) || offerWhen(offer, lang)].filter((p) => p !== '');
+  return parts.length === 0 ? t.offerWord : parts.join(' · ');
+}
+
+/** The line under the title of the Compare view: "project · task", or the fallback name (which already has the project). */
+export function offerSummary(offer, lang, t, name = '') {
+  const task = clean(offer.task);
+  if (task === '') return offerLabel(offer, lang, t, name);
+  return [clean(offer.project), task].filter((p) => p !== '').join(' · ');
+}
+
+/** The first line of the confirmation dialog. With a task: "Task: ...". Without: what the person needs to know it is the right offer. */
+export function offerIntro(offer, lang, t) {
+  const task = clean(offer.task);
+  if (task !== '') return `${t.task}: ${task}`;
+  const cost = typeof offer.estimateUsd === 'number' ? t.cost(offer.estimateUsd) : '';
+  return `${t.offerWord}: ${[offerLabel(offer, lang, t), t.candidatesN(offer.candidates.length), cost].filter((p) => p !== '').join(' · ')}`;
+}

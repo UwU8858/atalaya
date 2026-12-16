@@ -62,6 +62,19 @@ describe('offers.jsonl', () => {
     assert.deepEqual(offer.candidates.map((c) => c.url), ['https://github.com/example/ok', '', '']);
     assert.deepEqual(offer.candidates[1]?.adopt, []);
   });
+  it('an offer with no task (missing, null or only spaces) is read with an empty text and nothing else is lost', () => {
+    const data = makeData({ offers: [offerRecord(ID, 'pending', { task: undefined }), offerRecord(ID2, 'pending', { task: null, project: '' })] });
+    const { offers, problem } = readOffers(data.dir);
+    assert.equal(problem, null);
+    assert.equal(offers.length, 2);
+    for (const offer of offers) {
+      assert.equal(offer.task, '');
+      assert.equal(offer.candidates.length, 1);
+      assert.ok(offer.createdMs > 0);
+    }
+    assert.equal(offers.find((o) => o.id === ID2)?.project, '');
+    assert.equal(readOffers(makeData({ offers: [offerRecord(ID, 'pending', { task: '   ' })] }).dir).offers[0]?.task.trim(), '');
+  });
   it('findOffer needs a real id', () => {
     const data = makeData();
     assert.ok(findOffer(data.dir, ID));

@@ -116,6 +116,42 @@ describe('the Compare view and the reputation', () => {
     }));
 });
 
+describe('an offer that came without a task', () => {
+  const ID = '20261215-093000-0a5e11';
+  it('is told apart by project, date, candidates and cost: no empty "Task:" and no hanging separators', () =>
+    withDemo({}, async ({ page }) => {
+      const card = await page.locator('.offer', { has: page.locator(`[data-k="offer-compare-${ID}"]`) }).innerText();
+      assert.match(card, /demo-api/);
+      await page.click(`[data-k="offer-compare-${ID}"]`);
+      const text = await page.locator('#compare-dialog[open] .dialog-intro').innerText();
+      assert.match(text, /demo-api/);
+      assert.match(text, /2026/);
+      assert.match(text, /2 candidates/);
+      assert.match(text, /\$2\.10/);
+      assert.doesNotMatch(text, /Task:|undefined|null|[:·]\s*$/);
+      await page.keyboard.press('Escape');
+      await page.click('#compare-btn');
+      await page.waitForSelector('[data-k="cmp-pick"]');
+      await page.selectOption('[data-k="cmp-pick"]', ID);
+      const summary = await page.locator('.cmp-top .summary').innerText();
+      assert.match(summary, /demo-api/);
+      assert.doesNotMatch(summary, /[:·]\s*$|undefined|null/);
+      const labels = await page.$$eval('[data-k="cmp-pick"] option', (o) => o.map((x) => (x.textContent).trim()));
+      assert.equal(new Set(labels).size, labels.length, `the options can be told apart: ${labels.join(' | ')}`);
+      for (const label of labels) assert.doesNotMatch(label, /[:·]\s*$|undefined|null|^$/, label);
+    }));
+
+  it('in Spanish it says "candidatos" and keeps the same shape', () =>
+    withDemo({ locale: 'es-MX' }, async ({ page }) => {
+      await page.selectOption('#lang', 'es');
+      await page.click(`[data-k="offer-compare-${ID}"]`);
+      const text = await page.locator('#compare-dialog[open] .dialog-intro').innerText();
+      assert.match(text, /demo-api/);
+      assert.match(text, /2 candidatos/);
+      assert.doesNotMatch(text, /Tarea:|[:·]\s*$/);
+    }));
+});
+
 describe('phone and dark mode', () => {
   it('on a 390 px phone nothing sticks out, and the columns can be swiped', () =>
     withDemo({ width: 390, height: 844 }, async ({ page }) => {

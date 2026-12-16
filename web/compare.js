@@ -5,7 +5,7 @@
 //  - Pages other people's code produced are shown in <iframe sandbox="">: no scripts, no forms, no access to this page.
 //  - The only thing here that spends money is the "run" button of the confirmation dialog.
 import { CMP } from './compare-text.js';
-import { money } from './compare-logic.js';
+import { money, offerLabel, offerSummary, offerWhen } from './compare-logic.js';
 import { createList } from './lib/compare-list.js';
 import { createDialogs } from './lib/compare-dialog.js';
 import { createColumns } from './lib/compare-columns.js';
@@ -24,6 +24,19 @@ export function createCompare(host) {
 
   const offers = () => S.summary.offers;
   const offerById = (id) => offers().find((o) => o.id === id);
+  // The name the plugin gave the result, once it is loaded: a fallback to name an offer that has no task.
+  const nameOf = (o) => {
+    const r = results.get(o.id);
+    return r !== undefined && !('error' in r) ? (r.name ?? '') : '';
+  };
+  // The text of one choice in the picker. Two offers with the same words (the same task tried twice) get their date added.
+  const pickBase = (o) => (o.task.trim() === '' ? offerLabel(o, host.lang(), L(), nameOf(o)) : `${o.project}: ${o.task.trim().slice(0, 40)}`);
+  const pickLabel = (o) => {
+    const base = pickBase(o);
+    const twin = offers().some((x) => x.id !== o.id && pickBase(x) === base);
+    const when = offerWhen(o, host.lang());
+    return twin && when !== '' && !base.includes(when) ? `${base} · ${when}` : base;
+  };
   const pending = () => offers().filter((o) => o.status === 'pending');
 
 
@@ -136,7 +149,7 @@ export function createCompare(host) {
     const head = el(
       'header',
       { class: 'cmp-top' },
-      el('div', {}, el('h2', { id: 'cmp-title', text: t.title }), el('p', { class: 'summary', text: offer ? `${offer.project} · ${offer.task}` : '' })),
+      el('div', {}, el('h2', { id: 'cmp-title', text: t.title }), el('p', { class: 'summary', text: offer ? offerSummary(offer, host.lang(), t, nameOf(offer)) : '' })),
       el(
         'div',
         { class: 'tools' },
@@ -146,7 +159,7 @@ export function createCompare(host) {
               { class: 'lang' },
               el('span', { class: 'sr', text: t.pick }),
               (() => {
-                const select = el('select', { k: 'cmp-pick' }, ...pickerOffers.map((o) => el('option', { value: o.id, text: `${o.project}: ${o.task.slice(0, 40)}`, selected: o.id === sel })));
+                const select = el('select', { k: 'cmp-pick' }, ...pickerOffers.map((o) => el('option', { value: o.id, text: pickLabel(o), selected: o.id === sel })));
                 select.addEventListener('change', () => show(select.value));
                 return select;
               })(),
@@ -165,7 +178,8 @@ export function createCompare(host) {
       if (result === undefined) parts.push(el('p', { class: 'muted', text: '…' }));
       else if ('error' in result) parts.push(el('p', { class: 'note warnbar', text: t.resultError[result.error] ?? t.resultError.broken }));
       else {
-        parts.push(el('p', { class: 'muted result-line', text: `${result.name} · ${t.triesIn(result.arms.reduce((n, a) => n + a.attempts.length, 0))} · ${host.span(result.totalDurationS * 1000)} · ${money(result.totalCostUsd)}${result.simulated ? ` · ${t.demoNote}` : ''}` }));
+        const line = [result.name, t.triesIn(result.arms.reduce((n, a) => n + a.attempts.length, 0)), host.span(result.totalDurationS * 1000), money(result.totalCostUsd), result.simulated ? t.demoNote : ''].filter((x) => typeof x === 'string' && x.trim() !== '');
+        parts.push(el('p', { class: 'muted result-line', text: line.join(' · ') }));
         parts.push(cols.columns(result));
       }
     } else parts.push(pendingView(offer));

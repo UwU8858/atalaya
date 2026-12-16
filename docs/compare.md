@@ -6,6 +6,13 @@ result. It needs critical-thinking 0.3.0 or newer; the reputation below needs 0.
 
 ![Compare: one column per option, Claude alone first, with the rows lined up](images/atalaya-compare.png)
 
+## What is an offer, and who makes it?
+
+An **offer** is a proposal written by the critical-thinking plugin, not by you and not by Atalaya: while you work, the plugin
+may find a repository or skill that looks useful for what you are doing and writes down "I could test these against plain
+Claude, for about this much". Atalaya only reads those proposals and shows them. Nothing exists until the plugin writes
+one, and nothing runs until you say yes.
+
 ## The flow, in three steps
 
 1. **An offer shows up** as a badge on the Compare button and a card in the list: "Found 2 repositories for this. See the
@@ -40,6 +47,13 @@ Emerging) and lists what was left out and why. All of it comes from the plugin's
 before it is shown (stars are a whole number from 0 to 10 million, dates must be real, the licence must look like an SPDX
 id); anything that does not fit is dropped. Offers from an older plugin have none of it and draw nothing.
 
+### An offer without a task
+
+The plugin may keep the text of your request out of its log (it still knows it). Atalaya does not need it: an offer
+without a task is named by its **project and the date and time it was made**, and the confirmation dialog says the
+project, the date, how many candidates and the estimated cost, never an empty "Task:". Two offers that would read the same
+get their date added in the selector.
+
 ## The result
 
 - What each option made: for a design task the page itself, for a code task the diff and a table of tests.
@@ -48,6 +62,13 @@ id); anything that does not fit is dropped. Offers from an older plugin have non
   top says honestly what the numbers can and cannot prove.
 - The safety scan, and **Adopt**, which shows the lines to install it, to copy. **Atalaya never installs anything.**
 - A selector moves every column between tries ("try 2 of 5"). On a phone the columns swipe, with previous and next buttons.
+
+## Versions of the plugin's files
+
+Every file the plugin writes has a `schema_version` (today 1). Atalaya reads files up to the version it knows
+(`PLUGIN_SCHEMA` in `src/compare/store.ts`) and says "newer" for anything above it. **Adding a field, or making a
+field optional or absent (like `task`), does not raise the version**: only a change that breaks how an old reader
+understands the file does. Atalaya ignores fields it does not know and tolerates the missing ones.
 
 ## Options
 

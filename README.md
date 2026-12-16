@@ -71,7 +71,9 @@ Only inside the folders you list, never your home folder. The new terminal start
 
 ## Compare: is that repository worth it?
 
-If you use the [critical-thinking](https://github.com/UwU8858/critical-thinking-claude) plugin, it can offer to test a
+An **offer** is a proposal that the [critical-thinking](https://github.com/UwU8858/critical-thinking-claude) plugin writes
+while you work (not you, not Atalaya): "I found a repository or skill; want me to test it against plain Claude?". If you use
+that plugin, it can offer to test a
 repository or skill it found against plain Claude. Atalaya shows the offer, asks before anything runs (**the only thing that
 spends money**), and shows one column per option with how much each repository can be trusted:
 `Established · ★ 1.2k · updated 2 weeks ago · MIT`. Atalaya never installs anything. [Read more](docs/compare.md).

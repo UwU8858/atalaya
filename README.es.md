@@ -71,7 +71,9 @@ Solo dentro de las carpetas que listes, nunca tu carpeta personal. La terminal n
 
 ## Comparar: ¿vale la pena ese repositorio?
 
-Si usas el plugin [critical-thinking](https://github.com/UwU8858/critical-thinking-claude), puede ofrecerte probar un
+Una **oferta** es una propuesta que escribe el plugin [critical-thinking](https://github.com/UwU8858/critical-thinking-claude)
+mientras trabajas (no tú ni Atalaya): «encontré un repositorio o skill; ¿lo pruebo contra Claude solo?». Si usas ese plugin,
+puede ofrecerte probar un
 repositorio o skill que encontró contra Claude solo. Atalaya muestra la oferta, pregunta antes de correr nada (**lo único que
 gasta dinero**) y muestra una columna por opción con cuánta confianza merece cada repositorio:
 `Consolidado · ★ 1.2k · actualizado hace 2 semanas · MIT`. Atalaya nunca instala nada. [Más](docs/compare.md) (en inglés).
