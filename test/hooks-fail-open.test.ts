@@ -4,7 +4,7 @@
 // hook can print, even when the server asks for more.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { afterEach, describe, it } from 'node:test';
@@ -93,6 +93,45 @@ describe('Atalaya off', () => {
     assert.equal((await hook.exit).code, 0);
     assert.equal(hook.stdout + hook.stderr, '');
     assert.equal(hs.server.ctx.waits.open, 0);
+  });
+
+  it('a Node that is too old (or missing) leaves a note for the dashboard, and a good Node removes it', async () => {
+    const hs = await hookServer();
+    cleanup.push(() => hs.server.close());
+    const note = path.join(hs.stateDir, 'run', `needs-node.${SID}`);
+    const bin = tempDir('oldnode');
+    writeFileSync(path.join(bin, 'node'), '#!/bin/sh\necho 22.14.0\n');
+    chmodSync(path.join(bin, 'node'), 0o755);
+    const old = runHook('permission', { stateDir: hs.stateDir, viaGuard: true, env: { PATH: `${bin}:/usr/bin:/bin` }, stdin: permissionStdin('Bash', BASH) });
+    assert.equal((await old.exit).code, 0);
+    assert.equal(old.stdout + old.stderr, '', 'still silent');
+    assert.equal(readFileSync(note, 'utf8'), '22.14.0\n');
+    assert.equal(statSync(note).mode & 0o777, 0o600);
+    hs.server.ctx.notices?.scan();
+    assert.deepEqual(hs.server.ctx.notices?.list(), [{ id: SID, reason: 'node', node: '22.14.0' }]);
+    const snapshot = await hs.server.app.inject({ method: 'GET', url: '/api/state', headers: { host: `localhost:${String(hs.server.port)}`, cookie: hs.session.cookie, 'x-atalaya-csrf': hs.session.csrf, 'sec-fetch-site': 'same-origin' } });
+    assert.deepEqual(snapshot.json<{ notices: unknown[] }>().notices, [{ id: SID, reason: 'node', node: '22.14.0' }]);
+    // The terminal's Node is updated: the next hook removes the note.
+    const good = runHook('session-start', { stateDir: hs.stateDir, viaGuard: true, stdin: eventStdin() });
+    await good.exit;
+    assert.equal(existsSync(note), false);
+    hs.server.ctx.notices.scan();
+    assert.deepEqual(hs.server.ctx.notices.list(), []);
+  });
+
+  it('no Node at all: the note says "none"; an odd session id writes nothing', async () => {
+    const hs = await hookServer();
+    cleanup.push(() => hs.server.close());
+    const empty = tempDir('nonode');
+    // sh and its tools are found by absolute path; there is no node on this PATH
+    const none = runHook('permission', { stateDir: hs.stateDir, viaGuard: true, env: { PATH: empty }, stdin: permissionStdin('Bash', BASH) });
+    assert.equal((await none.exit).code, 0);
+    assert.equal(readFileSync(path.join(hs.stateDir, 'run', `needs-node.${SID}`), 'utf8'), 'none\n');
+    rmSync(path.join(hs.stateDir, 'run', `needs-node.${SID}`));
+    const odd = runHook('permission', { stateDir: hs.stateDir, viaGuard: true, env: { PATH: empty, CLAUDE_CODE_SESSION_ID: '../../evil' }, stdin: permissionStdin('Bash', BASH) });
+    assert.equal((await odd.exit).code, 0);
+    assert.deepEqual(readdirSync(path.join(hs.stateDir, 'run')).filter((n) => n.startsWith('needs-node')), []);
+    assert.equal(existsSync(path.join(hs.stateDir, 'evil')), false);
   });
 
   it('the guard works from the real thing: with Atalaya on, it reaches the server (not just exits)', async () => {

@@ -1,5 +1,5 @@
 // @ts-check
-import { COMPACT, RANK, terminals, flows, waits, waitEls, T, ui } from './state.js';
+import { COMPACT, RANK, terminals, flows, notices, waits, waitEls, T, ui } from './state.js';
 import { $, el, ago, stateName } from './dom.js';
 import { waitElement, attachRow } from './asks.js';
 import { choose } from './render.js';
@@ -26,7 +26,18 @@ export function flowStats(id) {
   return { workflows, agents, root: nodes.find((n) => n.parentId === null) };
 }
 
+/** A terminal whose Node is too old gets a line saying so: its hooks do nothing, so it cannot be answered from here. */
 export function card(term) {
+  const item = baseCard(term);
+  const notice = notices.get(term.id);
+  if (notice !== undefined) {
+    item.classList.remove('compact');
+    item.append(el('p', { class: 'note warnbar node-old', role: 'note', k: `node-old-${term.id}`, text: T().nodeOld(notice.node) }));
+  }
+  return item;
+}
+
+function baseCard(term) {
   const t = T();
   const isSel = term.id === ui.selected;
   const own = [...waits.values()].filter((w) => w.terminalId === term.id);

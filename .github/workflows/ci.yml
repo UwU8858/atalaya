@@ -9,6 +9,7 @@ on:
 permissions:
   contents: read
 
+# The newest Node is in the matrix too ("engines" is >=24, so a new major must keep working).
 # Actions are pinned by commit (the comment says which release); Dependabot keeps them current.
 jobs:
   verify:
@@ -22,6 +23,7 @@ jobs:
           # The lowest Node 24 we promise (package.json "engines"), then the newest, then macOS.
           - { os: ubuntu-latest, node: '24.11.0', browser: false, secrets: false }
           - { os: ubuntu-latest, node: '24', browser: true, secrets: true }
+          - { os: ubuntu-latest, node: '26', browser: false, secrets: false }
           - { os: macos-latest, node: '24', browser: true, secrets: false }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,3 +61,23 @@ jobs:
           name: browser-test-output-${{ matrix.os }}
           path: test-results/
           if-no-files-found: ignore
+
+  # Windows is not supported (Unix sockets, /bin/sh). What is promised is a clear sentence and a failure, not a crash.
+  windows:
+    name: windows (says it is not supported)
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: The command refuses with a message that says to use WSL
+        shell: bash
+        run: |
+          set +e
+          out=$(node bin/atalaya.js --demo 2>&1)
+          code=$?
+          echo "$out"
+          test "$code" -ne 0 || { echo "it should have failed on Windows"; exit 1; }
+          echo "$out" | grep -q "WSL" || { echo "the message does not mention WSL"; exit 1; }

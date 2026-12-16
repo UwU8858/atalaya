@@ -220,6 +220,8 @@ export function createDemoSource(options: DemoOptions = {}): StateSource {
     terminals: () => [...views.values()],
     flows: flowsNow,
     waits: waitsNow,
+    // One invented terminal has a Node that is too old: its card shows the note the hook guard would have asked for.
+    notices: () => [{ id: 'demo-0003', reason: 'node', node: '22.14.0' }],
     history: () =>
       Object.fromEntries(SCRIPTS.map((script) => [script.view.id, script.past.map(([minutes, state]): HistorySegment => ({ state, fromMs: startedAt - minutes * 60_000 }))])),
     start(

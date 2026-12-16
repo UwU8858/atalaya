@@ -35,6 +35,7 @@ export function buildSnapshot(ctx: Context): Snapshot {
     can: capabilities(ctx),
     health: ctx.source.health(),
     compare: ctx.compare.summary(),
+    notices: [...(ctx.notices?.list() ?? []), ...(ctx.source.notices?.() ?? [])],
   };
 }
 

@@ -2,7 +2,7 @@
 //  - the demo source (invented data, never touches Claude Code);
 //  - the live source (watcher.ts: `claude agents`, the session registry and the transcripts);
 //  - the empty source (what `createEmptySource` returns: nothing to show).
-import type { EventType, FlowEvent, HistorySegment, SourceHealth, TerminalEvent, TerminalView } from '../shared/api.ts';
+import type { EventType, FlowEvent, HistorySegment, NodeNotice, SourceHealth, TerminalEvent, TerminalView } from '../shared/api.ts';
 import type { WaitClosedEvent, WaitView } from '../shared/waits.ts';
 import type { FlowNode } from '../shared/flow.ts';
 import type { Launcher } from '../actions/open.ts';
@@ -29,6 +29,8 @@ export interface StateSource {
   history?(): Readonly<Record<string, readonly HistorySegment[]>>;
   /** Demo only: invented waits to show. They can never be answered (the server does not write in demo mode). */
   waits?(): readonly WaitView[];
+  /** Demo only: an invented terminal whose Node is too old, to show the note. */
+  notices?(): readonly NodeNotice[];
   /** Starts producing changes; `onChange` and `onFlow` are called for each one, `onWait` for invented waits (demo). */
   start(
     onChange: (event: TerminalEvent) => void,

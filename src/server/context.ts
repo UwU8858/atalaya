@@ -1,6 +1,7 @@
 // Everything a route needs, built once at start.
 import type { AllowedFolders } from '../actions/folders.ts';
 import type { TerminalOpener } from '../actions/open.ts';
+import type { HookNotices } from '../hooks/notices.ts';
 import type { WaitService } from '../hooks/service.ts';
 import type { CompareService } from '../compare/service.ts';
 import type { Capabilities } from '../shared/api.ts';
@@ -46,6 +47,8 @@ export interface Context {
   readonly compare: CompareService;
   /** Where the plugin keeps its files (offers.jsonl and the results). Every path read from them stays inside it. */
   readonly compareDataDir: string;
+  /** Notes of the hook guard (a terminal whose Node is too old). Only when the hooks channel is on. */
+  readonly notices?: HookNotices;
   readonly version: string;
   readonly now: () => number;
 }

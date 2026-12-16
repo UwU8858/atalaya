@@ -17,6 +17,14 @@ export interface TerminalView {
   readonly lastLine: string | null;
 }
 
+/** A terminal whose hooks cannot run, so it cannot be answered from here (the hook guard noticed). */
+export interface NodeNotice {
+  readonly id: string;
+  readonly reason: 'node';
+  /** The Node version that terminal has, or null when there is none or it could not be read. */
+  readonly node: string | null;
+}
+
 /** GET /api/state and the `snapshot` event. */
 export interface Snapshot {
   readonly epoch: string;
@@ -36,6 +44,8 @@ export interface Snapshot {
   readonly health: SourceHealth;
   /** The Compare view: offers of the critical-thinking plugin. */
   readonly compare: CompareSummary;
+  /** Terminals that cannot be answered from here, with why (today: their Node is too old). */
+  readonly notices: readonly NodeNotice[];
 }
 
 /** One stretch of a lane: the terminal was in `state` from `fromMs` until the next stretch (or now). */
@@ -67,7 +77,7 @@ export interface TerminalEvent {
   readonly removed?: true;
 }
 
-export const EVENT_TYPES = ['hello', 'snapshot', 'terminal', 'flow', 'health', 'wait', 'wait_closed', 'compare', 'shutdown'] as const;
+export const EVENT_TYPES = ['hello', 'snapshot', 'terminal', 'flow', 'health', 'wait', 'wait_closed', 'compare', 'notices', 'shutdown'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
 /** Error body of every rejected request. */

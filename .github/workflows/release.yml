@@ -1,0 +1,55 @@
+name: Release
+
+# A tag like v0.2.0 publishes the package to npm WITH provenance, but only when the repository has the secret NPM_TOKEN.
+# Without it the job says so and does nothing (it never fails the tag). The owner of the npm account creates the token:
+# see docs/releasing.md.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  npm:
+    name: publish to npm (when NPM_TOKEN exists)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # npm provenance: proves which commit and workflow built the package
+    env:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+    steps:
+      - name: Is there a token?
+        id: gate
+        run: |
+          if [ -z "$NPM_TOKEN" ]; then
+            echo "::warning::NPM_TOKEN is not set, so nothing was published to npm. See docs/releasing.md."
+            echo "publish=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.gate.outputs.publish == 'yes'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - if: steps.gate.outputs.publish == 'yes'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+          cache: npm
+      - name: The tag is the version in package.json
+        if: steps.gate.outputs.publish == 'yes'
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - if: steps.gate.outputs.publish == 'yes'
+        run: npm ci --ignore-scripts
+      - name: Verify and check the package before it leaves
+        if: steps.gate.outputs.publish == 'yes'
+        run: npm run verify && npm run check:pack
+      - name: Publish
+        if: steps.gate.outputs.publish == 'yes'
+        run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

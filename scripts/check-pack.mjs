@@ -29,7 +29,7 @@ try {
   const files = packed.files.map((f) => f.path);
 
   // 2. The list of files: what must be there, and what must not.
-  for (const required of ['package.json', 'LICENSE', 'NOTICE', 'SECURITY.md', 'README.md', 'bin/atalaya.js', 'dist/src/cli.js', 'dist/plugin/hooks/protocol.js', 'plugin/hooks/client.js', 'plugin/hooks/protocol.js', 'plugin/hooks/run.sh', 'plugin/hooks/hooks.json', 'plugin/.claude-plugin/plugin.json', 'web/index.html', 'web/app.js', 'web/lib/state.js', 'web/lib/render.js']) {
+  for (const required of ['package.json', 'LICENSE', 'NOTICE', 'SECURITY.md', 'README.md', 'bin/atalaya.js', 'bin/guard.js', 'dist/src/cli.js', 'dist/plugin/hooks/protocol.js', 'plugin/hooks/client.js', 'plugin/hooks/protocol.js', 'plugin/hooks/run.sh', 'plugin/hooks/hooks.json', 'plugin/.claude-plugin/plugin.json', 'web/index.html', 'web/app.js', 'web/lib/state.js', 'web/lib/render.js']) {
     check(files.includes(required), `the package has ${required}`);
   }
   const forbidden = files.filter((f) => /^(src|test|scripts|docs|\.github)\//.test(f) || /\.(ts|map|log|key|pem)$/.test(f) && !f.endsWith('.d.ts') || /(^|\/)\.env/.test(f) || /\.test\./.test(f) || f.startsWith('eslint') || f.startsWith('tsconfig'));

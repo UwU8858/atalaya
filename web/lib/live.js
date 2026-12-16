@@ -1,5 +1,5 @@
 // @ts-check
-import { terminals, flows, lanes, waits, answered, waitEls, T, ui } from './state.js';
+import { terminals, flows, lanes, waits, notices, answered, waitEls, T, ui } from './state.js';
 import { say } from './dom.js';
 import { saveCsrf, get } from './api.js';
 import { render, pickDefault } from './render.js';
@@ -16,6 +16,8 @@ export function load(snapshot) {
   for (const [id, segments] of Object.entries(snapshot.history ?? {})) lanes.set(id, [...segments]);
   waits.clear();
   for (const wait of snapshot.waits ?? []) waits.set(wait.id, wait);
+  notices.clear();
+  for (const notice of snapshot.notices ?? []) notices.set(notice.id, notice);
   if ((snapshot.can?.answer ?? false) !== ui.can.answer) waitEls.clear();
   ui.can = snapshot.can ?? ui.can;
   if (snapshot.compare) compare.setSummary(snapshot.compare);
@@ -76,6 +78,11 @@ export function listen() {
     waits.delete(closed.id);
     if (closed.outcome === 'terminal' && !answered.has(closed.id) && !ui.demo) say(T().answeredInTerminal);
     answered.delete(closed.id);
+    render();
+  });
+  events.addEventListener('notices', (e) => {
+    notices.clear();
+    for (const notice of JSON.parse(e.data)) notices.set(notice.id, notice);
     render();
   });
   events.addEventListener('compare', (e) => {

@@ -8,7 +8,9 @@ import { createDemoCompare, type DemoCompare } from '../compare/demo.ts';
 import { DEFAULT_BUDGET_PER_RUN } from '../shared/constants.ts';
 import { acceptsBudget, EXPECTED_MARKETPLACE, findPlugin, refusedPlugins } from '../compare/plugin.ts';
 import { CompareService, pluginActions, type PluginActions } from '../compare/service.ts';
+import { channelPaths } from '../../plugin/hooks/protocol.ts';
 import { HookChannel } from '../hooks/channel.ts';
+import { HookNotices } from '../hooks/notices.ts';
 import { WaitService } from '../hooks/service.ts';
 import type { FlowEvent, TerminalEvent } from '../shared/api.ts';
 import { buildApp, buildSnapshot, WEB_DIR } from './app.ts';
@@ -161,6 +163,16 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
     budgetPerRun,
     ...(options.compare?.pollMs === undefined ? {} : { pollMs: options.compare.pollMs }),
   });
+  // The hook guard's notes ("this terminal's Node is too old"): only where the hooks channel exists.
+  const notices =
+    writable && options.stateDir !== undefined
+      ? new HookNotices({
+          runDir: channelPaths(options.stateDir).runDir,
+          publish: (list) => {
+            hub.publish('notices', list);
+          },
+        })
+      : null;
   const history = new StateHistory(now);
   history.seed(source.terminals(), source.history?.() ?? {});
   const ctx: Context = {
@@ -174,6 +186,7 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
     folders,
     opener,
     compare,
+    ...(notices === null ? {} : { notices }),
     compareDataDir,
     version: options.version,
     now,
@@ -208,6 +221,7 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
   config.bindPort(address.port);
 
   compare.start();
+  notices?.start();
   source.start(
     (event: TerminalEvent) => {
       history.apply(event);
@@ -241,6 +255,7 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
     async close() {
       clearInterval(healthTimer);
       compare.stop();
+      notices?.stop();
       demoCompare?.close();
       service.close();
       await channel?.close();

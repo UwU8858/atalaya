@@ -19,6 +19,8 @@ export const flows = new Map();
 export const lanes = new Map();
 /** @type {Map<string, WaitView>} */
 export const waits = new Map();
+/** Terminals that cannot be answered from here (their Node is too old): session id -> the notice. */
+export const notices = /** @type {Map<string, import('../../src/shared/api.ts').NodeNotice>} */ (new Map());
 /** Waits answered from this page: id -> 'sent' | 'demo:<decision>'. */
 export const answered = /** @type {Map<string, string>} */ (new Map());
 /** Wait elements, kept while the wait is open so what you type survives the live updates. */

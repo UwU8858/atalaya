@@ -116,6 +116,18 @@ describe('the Compare view and the reputation', () => {
     }));
 });
 
+describe('a terminal whose Node is too old', () => {
+  it('says it cannot be answered from here and to update Node, in English and in Spanish', () =>
+    withDemo({}, async ({ page }) => {
+      const note = page.locator('[data-k="node-old-demo-0003"]');
+      assert.match(await note.innerText(), /cannot be answered from here: update Node \(it has 22\.14\.0; the hooks need Node 24 or newer\)/);
+      assert.equal(await page.locator('[data-k^="node-old-"]').count(), 1, 'only that terminal');
+      await page.selectOption('#lang', 'es');
+      assert.match(await note.innerText(), /no puede contestarse desde aquí: actualiza Node \(tiene 22\.14\.0/);
+      assert.ok(!(await overflowsSideways(page)));
+    }));
+});
+
 describe('an offer that came without a task', () => {
   const ID = '20261215-093000-0a5e11';
   it('is told apart by project, date, candidates and cost: no empty "Task:" and no hanging separators', () =>
