@@ -106,6 +106,12 @@ const fs = await import('node:fs');
 const facts = { sock: fs.existsSync(${JSON.stringify(path.join(stateDir, 'run', 'hooks.sock'))}), node: process.version, rejected: server.ctx.rejections.get('hook') };
 let direct = null;
 if (wait === undefined) {
+  const sockPath = ${JSON.stringify(path.join(stateDir, 'run', 'hooks.sock'))};
+  const headersPath = ${JSON.stringify(path.join(stateDir, 'hook-headers'))};
+  const probe = (f) => { try { const st = fs.lstatSync(f); return { sock: st.isSocket(), file: st.isFile(), uid: st.uid, me: process.getuid?.() }; } catch (e) { return String(e.code); } };
+  facts.socket = probe(sockPath);
+  facts.headers = probe(headersPath);
+  try { facts.token = /^Authorization:\\s*(Bearer [A-Za-z0-9_-]{20,200})\\s*$/m.test(fs.readFileSync(headersPath, 'utf8')); } catch (e) { facts.token = String(e.code); }
   // Diagnostic only: the same client run without the guard's 2>/dev/null, to see what it says.
   const d = spawn(process.execPath, ['--no-warnings', ${JSON.stringify(path.join(installed, 'plugin', 'hooks', 'client.js'))}, 'permission'], { env: { PATH: process.env.PATH, HOME: process.env.HOME, ATALAYA_STATE_DIR: ${JSON.stringify(stateDir)}, CLAUDE_CODE_SESSION_ID: sid, CLAUDE_PID: String(process.pid), CLAUDE_CODE_ENTRYPOINT: 'cli', ATALAYA_HOOK_DEADLINE_MS: '4000' }, stdio: ['pipe', 'pipe', 'pipe'] });
   let e = '';
