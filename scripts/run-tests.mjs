@@ -21,7 +21,7 @@ const browser = flags.includes('--browser');
 const coverage = flags.includes('--coverage');
 
 // Browsers downloaded by Playwright live under the real home folder: keep pointing there.
-const browsersPath = process.env.PLAYWRIGHT_BROWSERS_PATH ?? path.join(homedir(), '.cache', 'ms-playwright');
+const browsersPath = process.env.PLAYWRIGHT_BROWSERS_PATH ?? path.join(homedir(), process.platform === 'darwin' ? path.join('Library', 'Caches') : '.cache', 'ms-playwright');
 const home = mkdtempSync(path.join(tmpdir(), 'atalaya-home-'));
 
 const REMOVE = /^(?:CLAUDE|ANTHROPIC_|ATALAYA_|CT_|GH_|GITHUB_TOKEN$|SSH_AUTH_SOCK$|NODE_TEST_CONTEXT$)/;
