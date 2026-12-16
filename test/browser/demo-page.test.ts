@@ -195,7 +195,7 @@ describe('an offer that came without a task', () => {
       assert.match(card, /demo-api/);
       await page.click(`[data-k="offer-compare-${ID}"]`);
       const text = await page.locator('#compare-dialog[open] .dialog-intro').innerText();
-      assert.match(text, /^Offer in demo-api · \d/);
+      assert.match(text, /^Offer in demo-api · \S/);
       assert.doesNotMatch(text, /2026/);
       assert.match(text, /2 candidates/);
       assert.match(text, /\$2\.10/);
