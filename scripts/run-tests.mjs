@@ -6,18 +6,23 @@
 //   node scripts/run-tests.mjs [test files...]            the tests of test/*.test.ts
 //   node scripts/run-tests.mjs --browser [test files...]  the browser tests of test/browser/*.test.ts, one at a time
 //   node scripts/run-tests.mjs --coverage                 the first kind, with a coverage report and a minimum
+//   node scripts/run-tests.mjs --web-coverage             the browser tests, and how much of web/ they ran (a minimum too)
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
+import { summarize } from './web-coverage.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 /** The coverage the tests must reach (lines, branches, functions), in percent. Raise it, never lower it. */
 const MIN_COVERAGE = { lines: 90, branches: 80, functions: 90 };
+/** The share of the page's scripts (web/) that the browser tests must run, in percent. Raise it, never lower it. */
+const MIN_WEB_COVERAGE = 75;
 
 const flags = process.argv.slice(2).filter((arg) => arg.startsWith('--'));
 const files = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
-const browser = flags.includes('--browser');
+const webCoverage = flags.includes('--web-coverage');
+const browser = flags.includes('--browser') || webCoverage;
 const coverage = flags.includes('--coverage');
 
 // Browsers downloaded by Playwright live under the real home folder: keep pointing there.
@@ -40,6 +45,9 @@ if (coverage) {
   args.push('--experimental-test-coverage', `--test-coverage-lines=${String(MIN_COVERAGE.lines)}`, `--test-coverage-branches=${String(MIN_COVERAGE.branches)}`, `--test-coverage-functions=${String(MIN_COVERAGE.functions)}`, '--test-coverage-exclude=test/**', '--test-coverage-exclude=web/**', '--test-coverage-exclude=scripts/**', '--test-coverage-exclude=dist/**', '--test-coverage-exclude=bin/**');
 }
 args.push(...(files.length > 0 ? files : [browser ? 'test/browser/*.test.ts' : 'test/*.test.ts']));
+const recorded = path.join(home, 'web-coverage.jsonl');
+if (webCoverage) env.ATALAYA_WEB_COVERAGE = recorded;
 const result = spawnSync(process.execPath, args, { cwd: root, env, stdio: 'inherit' });
+const web = webCoverage && result.status === 0 ? summarize(recorded, MIN_WEB_COVERAGE) : 0;
 rmSync(home, { recursive: true, force: true });
-process.exit(result.status ?? 1);
+process.exit(result.status === 0 ? web : (result.status ?? 1));

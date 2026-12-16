@@ -8,7 +8,7 @@
 //
 // The code is split by view, in lib/: text (the words), state, dom (small helpers), api (talking to the server),
 // asks (what a terminal asks), chrome / lanes / list / detail (the parts of the page), render (draws them all),
-// open (the "open a terminal" form), live (the event stream) and compare-host (the Compare view, in compare.js).
+// open (the "open a terminal" form), words (what the four words mean), live (the event stream) and compare-host (the Compare view, in compare.js).
 import { $ } from './lib/dom.js';
 import { applyStatic } from './lib/chrome.js';
 import { renderLanes } from './lib/lanes.js';
@@ -17,6 +17,7 @@ import { render } from './lib/render.js';
 import { readSaved, save, ui, waitEls } from './lib/state.js';
 import { start } from './lib/live.js';
 import './lib/open.js';
+import './lib/words.js';
 
 // ---------------------------------------------------------------------------------------------------------------
 // Language and theme

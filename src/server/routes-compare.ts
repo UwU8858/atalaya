@@ -1,7 +1,7 @@
 // The Compare routes. All of them go through the same layer as the rest (src/server/security.ts): loopback address,
 // Host, session cookie and CSRF token. The two that change something (run, dismiss) also need the exact Origin, a JSON
 // body and a rate limit. The artifacts (pages and pictures that other people's code produced) are served with a CSP
-// of their own and only inside a sandboxed frame; see compare-csp.ts and SECURITY.md.
+// of their own and only inside a sandboxed frame; see compare-csp.ts and docs/threat-model.md.
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { OFFER_ID } from '../shared/compare.ts';

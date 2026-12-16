@@ -29,6 +29,7 @@
               <option value="es">Español</option>
             </select>
           </label>
+          <button id="words-btn" class="btn icon-btn" type="button" aria-haspopup="dialog"><span aria-hidden="true">?</span><span class="sr" data-t="wordsBtn"></span></button>
           <button id="theme" class="btn icon-btn" type="button" aria-pressed="false"><span class="theme-glyph" aria-hidden="true"></span><span class="sr" data-t="dark"></span></button>
           <button id="compare-btn" class="btn" type="button" aria-pressed="false"><span data-t="compareNav"></span><span id="compare-badge" class="badge" data-running="no" hidden></span></button>
           <button id="open-btn" class="btn prim" type="button" aria-haspopup="dialog" data-t="openTerminal"></button>
@@ -109,6 +110,19 @@
           <button id="open-submit" class="btn prim" type="submit" data-t="open"></button>
         </div>
       </form>
+    </dialog>
+
+    <dialog id="words-dialog" class="dialog" aria-labelledby="words-title">
+      <h2 id="words-title" data-t="wordsTitle"></h2>
+      <dl class="words">
+        <dt data-t="wordTerminal"></dt><dd data-t="wordTerminalDef"></dd>
+        <dt data-t="wordAgent"></dt><dd data-t="wordAgentDef"></dd>
+        <dt data-t="wordFlow"></dt><dd data-t="wordFlowDef"></dd>
+        <dt data-t="wordLanes"></dt><dd data-t="wordLanesDef"></dd>
+      </dl>
+      <div class="dialog-actions">
+        <button id="words-close" class="btn prim" type="button" data-t="close"></button>
+      </div>
     </dialog>
 
     <dialog id="compare-dialog" class="dialog"></dialog>

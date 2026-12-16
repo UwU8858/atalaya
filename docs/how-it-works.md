@@ -29,6 +29,10 @@ your `settings.json`.
   `$ATALAYA_STATE_DIR`); if there is none it exits in about 4 ms, prints nothing and writes nothing to stderr. It also
   fails open on a stale socket, a wrong token, unreadable input, a cut connection, or a Node older than 24.
   `ATALAYA_HOOKS=off` switches the hooks off for one terminal.
+- **A Node that is too old is said, not hidden.** When Atalaya is running but a terminal's Node is missing or older than 24, the
+  hook still prints nothing, but it leaves a one-line note in Atalaya's own state folder (`run/needs-node.<session id>`, mode 600,
+  holding only the Node version). Atalaya reads it (bounded, cleaned) and the terminal's card says "this terminal cannot be
+  answered from here: update Node". The next hook that runs with a good Node removes the note.
 - The hooks talk to Atalaya over a Unix socket in a folder only you can enter (mode 700, socket and token file 600). The
   token is new at every start. Nothing the prompt or the tool input says leaves the terminal, except the permission being
   asked (shown on the page, secrets masked, text cut to 2 KB).

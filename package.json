@@ -1,6 +1,6 @@
 {
   "name": "atalaya-cc",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A local, open source dashboard to watch and answer your Claude Code terminals. Not an official Anthropic product.",
   "license": "Apache-2.0",
   "author": "Santiago Guardado Cabral",
@@ -34,6 +34,7 @@
     "lint": "eslint --max-warnings 0 .",
     "test": "node scripts/run-tests.mjs",
     "test:browser": "node scripts/run-tests.mjs --browser",
+    "test:web-coverage": "node scripts/run-tests.mjs --web-coverage",
     "test:coverage": "node scripts/run-tests.mjs --coverage",
     "scan": "node scripts/scan-personal.mjs",
     "docs:images": "node scripts/screenshots.mjs",

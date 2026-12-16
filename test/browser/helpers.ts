@@ -4,7 +4,7 @@
 // The browser comes from Playwright's own download (`npx playwright-core install chromium`, which CI does). To use
 // another folder of browsers, set PLAYWRIGHT_BROWSERS_PATH; on a machine missing system libraries, LD_LIBRARY_PATH.
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core';
@@ -75,6 +75,21 @@ export async function open(browser: Browser, demo: Demo, options: { width?: numb
   page.on('response', (response) => {
     if (response.status() >= 400) problems.push(`${String(response.status())}: ${response.url()}`);
   });
+  // With ATALAYA_WEB_COVERAGE=<file> (npm run test:web-coverage) the scripts of web/ that ran are recorded, one line per page.
+  const coverageFile = process.env.ATALAYA_WEB_COVERAGE;
+  if (coverageFile !== undefined && coverageFile !== '') {
+    await page.coverage.startJSCoverage({ resetOnNavigation: false });
+    const close = context.close.bind(context);
+    context.close = async (options) => {
+      try {
+        const entries = await page.coverage.stopJSCoverage();
+        appendFileSync(coverageFile, `${JSON.stringify(entries.filter((e) => e.url.includes('/web/') || /\.js(\?|$)/.test(e.url)).map((e) => ({ url: e.url, source: e.source ?? '', functions: e.functions })))}\n`);
+      } catch {
+        // the page was already closed by the test: nothing to record
+      }
+      await close(options);
+    };
+  }
   await page.goto(demo.url);
   await page.waitForSelector('.card');
   return { page, context, problems };

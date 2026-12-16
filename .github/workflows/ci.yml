@@ -46,7 +46,7 @@ jobs:
         if: matrix.browser
         run: |
           npx playwright-core install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium
-          npm run test:browser
+          npm run test:web-coverage
       - name: The package runs from node_modules
         run: npm run check:pack
       - name: Secret scan (gitleaks)

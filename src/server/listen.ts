@@ -1,14 +1,10 @@
 // Starts the server on 127.0.0.1. The address is not a parameter: there is no way to listen elsewhere.
 import { homedir } from 'node:os';
-import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { AllowedFolders } from '../actions/folders.ts';
 import { TerminalOpener } from '../actions/open.ts';
-import { createDemoCompare, type DemoCompare } from '../compare/demo.ts';
-import { DEFAULT_BUDGET_PER_RUN } from '../shared/constants.ts';
-import { acceptsBudget, EXPECTED_MARKETPLACE, findPlugin, refusedPlugins } from '../compare/plugin.ts';
-import { CompareService, pluginActions, type PluginActions } from '../compare/service.ts';
 import { channelPaths } from '../../plugin/hooks/protocol.ts';
+import type { PluginActions } from '../compare/service.ts';
 import { HookChannel } from '../hooks/channel.ts';
 import { HookNotices } from '../hooks/notices.ts';
 import { WaitService } from '../hooks/service.ts';
@@ -18,6 +14,7 @@ import { AuthStore } from './auth.ts';
 import { BIND_ADDRESS, DEFAULT_PORT, ServerConfig } from './config.ts';
 import { Rejections, type Context } from './context.ts';
 import { createDemoSource } from './demo.ts';
+import { setupCompare } from './start-compare.ts';
 import type { StateSource } from './source.ts';
 import { StateHistory } from './history.ts';
 import { EventHub } from './sse.ts';
@@ -76,26 +73,16 @@ export interface RunningServer {
   close(): Promise<void>;
 }
 
-export async function startServer(options: StartOptions): Promise<RunningServer> {
-  const config = new ServerConfig(options.port ?? DEFAULT_PORT);
-  const now = options.now ?? Date.now;
-  let waits: WaitService | null = null;
-  const source =
-    options.source ??
-    (options.demo === true
-      ? createDemoSource()
-      : createLiveSource({
-          ...options.live,
-          ...(options.onlyUnder === undefined ? {} : { onlyUnder: options.onlyUnder }),
-          planPending: (sid) => waits?.planPending(sid) ?? false,
-        }));
-  // Writing (answering, opening) is only for the real thing: never in demo mode or when asked to only watch.
-  const writable = !source.demo && options.viewOnly !== true;
-  const folders = new AllowedFolders(writable ? (options.folders ?? []) : [], options.home ?? homedir());
-  const hub = new EventHub(options.version);
-  const rejections = new Rejections();
-  const service = new WaitService({
-    now,
+/** The source of the terminals: invented (demo), given (tests) or the live one. `waits` is looked up later, once the wait service exists. */
+function chooseSource(options: StartOptions, planPending: (sid: string) => boolean): StateSource {
+  if (options.source !== undefined) return options.source;
+  if (options.demo === true) return createDemoSource();
+  return createLiveSource({ ...options.live, ...(options.onlyUnder === undefined ? {} : { onlyUnder: options.onlyUnder }), planPending });
+}
+
+function createWaitService(options: StartOptions, hub: EventHub, source: StateSource, rejections: Rejections, writable: boolean): WaitService {
+  return new WaitService({
+    now: options.now ?? Date.now,
     writable: writable && options.stateDir !== undefined,
     publish: (type, data) => {
       hub.publish(type, data);
@@ -111,7 +98,68 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
     ...(options.waitLimits?.maxOpen === undefined ? {} : { maxOpen: options.waitLimits.maxOpen }),
     ...(options.waitLimits?.maxPerSession === undefined ? {} : { maxPerSession: options.waitLimits.maxPerSession }),
   });
+}
+
+/** The private channel of the hooks and the notes the hook guard leaves: only where answering is possible. */
+function createHookParts(options: StartOptions, writable: boolean, service: WaitService, hub: EventHub, rejections: Rejections): { channel: HookChannel | null; notices: HookNotices | null } {
+  if (!writable || options.stateDir === undefined) return { channel: null, notices: null };
+  return {
+    channel: new HookChannel({
+      stateDir: options.stateDir,
+      service,
+      onRejected: () => {
+        rejections.count('hook');
+      },
+    }),
+    notices: new HookNotices({
+      runDir: channelPaths(options.stateDir).runDir,
+      publish: (list) => {
+        hub.publish('notices', list);
+      },
+    }),
+  };
+}
+
+/** Sends what the source reports to the page, and the health of the watching (it changes rarely: looked at every 2 s). Returns the timer. */
+function startWatching(ctx: Context, service: WaitService): NodeJS.Timeout {
+  const { source, hub, history } = ctx;
+  source.start(
+    (event: TerminalEvent) => {
+      history.apply(event);
+      hub.publish('terminal', event);
+      if (event.removed === true) service.onTerminalState(event.id, 'removed');
+      else if (event.changes.state !== undefined) service.onTerminalState(event.id, event.changes.state);
+    },
+    (event: FlowEvent) => {
+      hub.publish('flow', event);
+    },
+    (type, data) => {
+      hub.publish(type, data);
+    },
+  );
+  let lastHealth = source.health();
+  const timer = setInterval(() => {
+    const current = source.health();
+    if (current === lastHealth) return;
+    lastHealth = current;
+    hub.publish('health', { health: current });
+  }, 2_000);
+  timer.unref();
+  return timer;
+}
+
+export async function startServer(options: StartOptions): Promise<RunningServer> {
+  const config = new ServerConfig(options.port ?? DEFAULT_PORT);
+  const now = options.now ?? Date.now;
+  let waits: WaitService | null = null;
+  const source = chooseSource(options, (sid) => waits?.planPending(sid) ?? false);
+  // Writing (answering, opening) is only for the real thing: never in demo mode or when asked to only watch.
+  const writable = !source.demo && options.viewOnly !== true;
+  const hub = new EventHub(options.version);
+  const rejections = new Rejections();
+  const service = createWaitService(options, hub, source, rejections, writable);
   waits = service;
+  const folders = new AllowedFolders(writable ? (options.folders ?? []) : [], options.home ?? homedir());
   const opener = new TerminalOpener({
     folders,
     launcher: source.launcher ?? null,
@@ -121,58 +169,8 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
     },
     ...(options.openExtraArgs === undefined ? {} : { extraArgs: options.openExtraArgs }),
   });
-  // Compare: invented data in demo mode (a private temporary folder), else the plugin's own folder.
-  const home = options.home ?? homedir();
-  // In demo mode ONLY invented data is used: a data folder, a plugin or a `claude` given in the options (or the
-  // environment) is ignored, so the demo can never read real data or run, and spend on, the real plugin.
-  const demoCompare: DemoCompare | null = source.demo ? createDemoCompare() : null;
-  const compareDataDir = demoCompare?.dataDir ?? options.compare?.dataDir ?? path.join(home, '.critical-thinking');
-  const ctDir = demoCompare === null ? findPlugin(home, options.compare?.ctDir) : null;
-  if (demoCompare === null && ctDir === null && options.compare?.actions === undefined) {
-    const refused = refusedPlugins(home);
-    if (refused.length > 0) {
-      console.error(
-        `atalaya: found a "critical-thinking" plugin from the marketplace "${refused.join('", "')}", not from "${EXPECTED_MARKETPLACE}" (UwU8858/critical-thinking-claude). It is not run. Install the right one or start Atalaya with --ct-dir <folder>.`,
-      );
-    }
-  }
-  const wantedBudget = options.compare?.budgetPerRun ?? DEFAULT_BUDGET_PER_RUN;
-  // An older plugin (before 0.3.1) does not take the cap: it runs without it and the page says so.
-  const budgetPerRun = ctDir !== null && !acceptsBudget(ctDir) ? null : wantedBudget;
-  const actions =
-    demoCompare !== null
-      ? demoCompare.actions
-      : options.compare?.actions !== undefined
-        ? options.compare.actions
-        : ctDir === null
-          ? null
-          : pluginActions({
-              ctDir,
-              dataDir: compareDataDir,
-              budgetPerRun,
-              ...(options.compare?.claudeBin === undefined ? {} : { claudeBin: options.compare.claudeBin }),
-              ...(options.compare?.timeoutMs === undefined ? {} : { timeoutMs: options.compare.timeoutMs }),
-            });
-  const compare = new CompareService({
-    dataDir: compareDataDir,
-    actions,
-    writable: options.viewOnly !== true,
-    publish: (summary) => {
-      hub.publish('compare', summary);
-    },
-    budgetPerRun,
-    ...(options.compare?.pollMs === undefined ? {} : { pollMs: options.compare.pollMs }),
-  });
-  // The hook guard's notes ("this terminal's Node is too old"): only where the hooks channel exists.
-  const notices =
-    writable && options.stateDir !== undefined
-      ? new HookNotices({
-          runDir: channelPaths(options.stateDir).runDir,
-          publish: (list) => {
-            hub.publish('notices', list);
-          },
-        })
-      : null;
+  const { compare, compareDataDir, demoCompare } = setupCompare(options, source, hub);
+  const { channel, notices } = createHookParts(options, writable, service, hub, rejections);
   const history = new StateHistory(now);
   history.seed(source.terminals(), source.history?.() ?? {});
   const ctx: Context = {
@@ -195,16 +193,6 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
   const app = await buildApp(ctx, options.webDir ?? WEB_DIR);
 
   // The private channel of the hooks comes up first: if another Atalaya owns the folder, nothing else starts.
-  const channel =
-    writable && options.stateDir !== undefined
-      ? new HookChannel({
-          stateDir: options.stateDir,
-          service,
-          onRejected: () => {
-            rejections.count('hook');
-          },
-        })
-      : null;
   try {
     await channel?.start();
     await app.listen({ host: BIND_ADDRESS, port: config.port });
@@ -222,30 +210,7 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
 
   compare.start();
   notices?.start();
-  source.start(
-    (event: TerminalEvent) => {
-      history.apply(event);
-      ctx.hub.publish('terminal', event);
-      if (event.removed === true) service.onTerminalState(event.id, 'removed');
-      else if (event.changes.state !== undefined) service.onTerminalState(event.id, event.changes.state);
-    },
-    (event: FlowEvent) => {
-      ctx.hub.publish('flow', event);
-    },
-    (type, data) => {
-      ctx.hub.publish(type, data);
-    },
-  );
-
-  // The health of the watching changes rarely and is not an event of any terminal: look every 2 s.
-  let lastHealth = source.health();
-  const healthTimer = setInterval(() => {
-    const now = source.health();
-    if (now === lastHealth) return;
-    lastHealth = now;
-    ctx.hub.publish('health', { health: now });
-  }, 2_000);
-  healthTimer.unref();
+  const healthTimer = startWatching(ctx, service);
 
   return {
     app,

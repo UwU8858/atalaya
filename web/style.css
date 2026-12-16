@@ -330,6 +330,11 @@ legend { font-weight: 500; padding: 0; margin-bottom: 6px; }
 .field textarea { resize: vertical; }
 .hint { font-size: 12.5px; }
 .form-error { color: var(--red); font-weight: 500; }
+.dialog[open]#words-dialog { padding: 22px 24px; display: flex; flex-direction: column; gap: 14px; }
+.words { display: grid; grid-template-columns: max-content 1fr; gap: 10px 16px; margin: 0; }
+.words dt { font-weight: 700; }
+.words dd { margin: 0; color: var(--muted); }
+@media (max-width: 520px) { .words { grid-template-columns: 1fr; gap: 2px; } .words dd { margin-bottom: 8px; } }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
 @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgb(45 79 208 / 0.18); } }

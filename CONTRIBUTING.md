@@ -20,6 +20,7 @@ npm start -- --demo            # invented data, never touches Claude Code
 npm run verify                 # types, lint, tests with a coverage minimum, personal-data scan, secret scan
 npx playwright-core install chromium
 npm run test:browser           # the page in a real browser, on the demo
+npm run test:web-coverage      # the same, and how much of web/ the tests ran (a minimum, like the other coverage)
 npm run check:pack             # the published package runs from node_modules
 ```
 
@@ -34,10 +35,10 @@ npm run check:pack             # the published package runs from node_modules
 
 Use the same short words in the README and in the page: **terminal** (a Claude Code session), **agent** (a subagent or a
 workflow agent), **flow** (the tree of what a terminal is doing) and **lanes of the day** (the timeline at the top). Keep
-technical terms for `docs/`.
+technical terms for `docs/`. The page explains these four with its "?" button; keep that text in step.
 
 ## Security
 
 Atalaya runs on your machine and can answer prompts for your terminals, so changes near the server, the hooks or Compare get
-extra care: read [SECURITY.md](SECURITY.md) first. To report a vulnerability, use GitHub's private vulnerability reporting
+extra care: read [SECURITY.md](SECURITY.md) and the [threat model](docs/threat-model.md) first. To report a vulnerability, use GitHub's private vulnerability reporting
 on this repository, not a public issue.

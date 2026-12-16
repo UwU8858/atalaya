@@ -116,6 +116,30 @@ describe('the Compare view and the reputation', () => {
     }));
 });
 
+describe('the words', () => {
+  it('a "?" explains terminal, agent, flow and lanes of the day, in English and Spanish, and fits a phone', async () => {
+    for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+      await withDemo({ width, height }, async ({ page }) => {
+        await page.click('#words-btn');
+        const dialog = page.locator('#words-dialog[open]');
+        await dialog.waitFor();
+        const text = await dialog.innerText();
+        for (const word of ['Terminal', 'Agent', 'Flow', 'Lanes of the day']) assert.ok(text.includes(word), word);
+        assert.match(text, /one line per terminal/);
+        const box = await dialog.boundingBox();
+        assert.ok(box !== null && box.x >= 0 && box.x + box.width <= width);
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('#words-dialog:not([open])', { state: 'attached' });
+        await page.selectOption('#lang', 'es');
+        await page.click('#words-btn');
+        assert.match(await page.locator('#words-dialog[open]').innerText(), /Carriles del día[\s\S]*una línea por terminal/);
+        await page.click('#words-close');
+        assert.ok(!(await overflowsSideways(page)));
+      });
+    }
+  });
+});
+
 describe('a terminal whose Node is too old', () => {
   it('says it cannot be answered from here and to update Node, in English and in Spanish', () =>
     withDemo({}, async ({ page }) => {

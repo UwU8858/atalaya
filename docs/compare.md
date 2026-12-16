@@ -87,4 +87,4 @@ plugin from the `critical-thinking-claude` marketplace is ever run.
 
 With `--demo`, `$CT_JOURNAL_DIR`, `$CT_CLAUDE_BIN` and `--ct-dir` are ignored (and `--ct-dir` with `--demo` is an error): the demo
 uses invented data in a private temporary folder and "running" its offer only pretends. The pages that candidates made are
-shown in a frame with no scripts and no access to Atalaya: see [SECURITY.md](../SECURITY.md).
+shown in a frame with no scripts and no access to Atalaya: see the [threat model](threat-model.md).
