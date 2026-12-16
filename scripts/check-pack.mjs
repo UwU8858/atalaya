@@ -102,46 +102,14 @@ while (server.ctx.waits.list().length === 0 && Date.now() < until) await new Pro
 const wait = server.ctx.waits.list()[0];
 const answered = wait === undefined ? null : server.ctx.waits.answer(wait.id, { decision: 'allow' });
 const code = await Promise.race([new Promise((resolve) => run.on('close', resolve)), new Promise((resolve) => setTimeout(() => { run.kill(); resolve('timeout'); }, 15000))]);
-const fs = await import('node:fs');
-const facts = { sock: fs.existsSync(${JSON.stringify(path.join(stateDir, 'run', 'hooks.sock'))}), node: process.version, rejected: server.ctx.rejections.get('hook') };
-let direct = null;
-if (wait === undefined) {
-  const sockPath = ${JSON.stringify(path.join(stateDir, 'run', 'hooks.sock'))};
-  const headersPath = ${JSON.stringify(path.join(stateDir, 'hook-headers'))};
-  const probe = (f) => { try { const st = fs.lstatSync(f); return { sock: st.isSocket(), file: st.isFile(), uid: st.uid, me: process.getuid?.() }; } catch (e) { return String(e.code); } };
-  facts.socket = probe(sockPath);
-  facts.headers = probe(headersPath);
-  try { facts.token = /^Authorization:\\s*(Bearer [A-Za-z0-9_-]{20,200})\\s*$/m.test(fs.readFileSync(headersPath, 'utf8')); } catch (e) { facts.token = String(e.code); }
-  // Diagnostic only: the same client run without the guard's 2>/dev/null, to see what it says.
-  try {
-    const http = await import('node:http');
-    const token = /Bearer [A-Za-z0-9_-]+/.exec(fs.readFileSync(headersPath, 'utf8'))?.[0] ?? '';
-    const body = JSON.stringify({ session_id: sid, cwd: '/work/demo', hook_event_name: 'PermissionRequest', tool_name: 'Bash', tool_input: { command: 'npm run build' } });
-    facts.http = await new Promise((resolve) => {
-      const timer = setTimeout(() => resolve('no answer in 3 s'), 3000);
-      const q = http.request({ socketPath: sockPath, method: 'POST', path: '/hook/v1/permission', headers: { Authorization: token, 'Content-Type': 'application/json', 'Content-Length': String(Buffer.byteLength(body)), 'x-atalaya-session': sid } }, (resp) => { clearTimeout(timer); resolve(resp.statusCode); resp.destroy(); });
-      q.on('error', (e) => { clearTimeout(timer); resolve(String(e.code ?? e.message)); });
-      q.end(body);
-    });
-    facts.waitsAfterHttp = server.ctx.waits.list().length;
-  } catch (e) { facts.http = String(e.message); }
-  const d = spawn(process.execPath, ['--no-warnings', ${JSON.stringify(path.join(installed, 'plugin', 'hooks', 'client.js'))}, 'permission'], { env: { PATH: process.env.PATH, HOME: process.env.HOME, ATALAYA_STATE_DIR: ${JSON.stringify(stateDir)}, CLAUDE_CODE_SESSION_ID: sid, CLAUDE_PID: String(process.pid), CLAUDE_CODE_ENTRYPOINT: 'cli', ATALAYA_HOOK_DEADLINE_MS: '4000' }, stdio: ['pipe', 'pipe', 'pipe'] });
-  let e = '';
-  d.stderr.on('data', (c) => (e += c));
-  d.stdin.end(JSON.stringify({ session_id: sid, cwd: '/work/demo', hook_event_name: 'PermissionRequest', tool_name: 'Bash', tool_input: { command: 'npm run build' } }));
-  const until2 = Date.now() + 6000;
-  while (server.ctx.waits.list().length === 0 && Date.now() < until2) await new Promise((r) => setTimeout(r, 25));
-  direct = { sawWait: server.ctx.waits.list().length > 0, stderr: e.slice(0, 300), exit: d.exitCode };
-  d.kill();
-}
 await server.close();
-console.log(JSON.stringify({ sawWait: wait !== undefined, answered: answered?.ok ?? false, code, stdout, stderr, ...facts, direct }));
+console.log(JSON.stringify({ sawWait: wait !== undefined, answered: answered?.ok ?? false, code, stdout, stderr }));
 process.exit(0);
 `,
   );
-  const result = execFileSync(process.execPath, [script], { cwd: project, env, encoding: 'utf8', timeout: 90_000 });
+  const result = execFileSync(process.execPath, [script], { cwd: project, env, encoding: 'utf8', timeout: 30_000 });
   const hook = JSON.parse(result.trim().split('\n').at(-1));
-  check(hook.sawWait, `the installed hook client reached the test server and opened a wait${hook.sawWait ? '' : ` (${JSON.stringify(hook).slice(0, 900)})`}`);
+  check(hook.sawWait, 'the installed hook client reached the test server and opened a wait');
   check(hook.answered === true && hook.code === 0 && /"behavior":"allow"/.test(hook.stdout) && hook.stderr === '', 'the answer from the server came back out of the hook, with nothing on stderr');
   check(!existsSync(path.join(installed, 'plugin', 'hooks', 'client.ts')), 'the hook runs from compiled JavaScript (no .ts in the package)');
   check(/\.js"?\s/.test(readFileSync(path.join(installed, 'plugin', 'hooks', 'run.sh'), 'utf8')) || readFileSync(path.join(installed, 'plugin', 'hooks', 'run.sh'), 'utf8').includes('client.js'), 'the guard script knows client.js');

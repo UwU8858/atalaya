@@ -6,7 +6,7 @@
 // Atalaya did not exist. The only thing it ever prints is one of the outputs built by `buildOutput`.
 //
 // Node only, no dependencies, nothing outside this folder.
-import { lstatSync, readFileSync } from 'node:fs';
+import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { request, type ClientRequest } from 'node:http';
 import { homedir } from 'node:os';
 import {
@@ -245,7 +245,18 @@ export async function main(argv: readonly string[]): Promise<void> {
   return reportEvent(kind, channel);
 }
 
-if (process.argv[1] !== undefined && process.argv[1] === import.meta.filename) {
+/** Is this file the one that was started? Compared by real path: through a link (macOS /tmp, a linked plugin folder) the texts differ. */
+function startedDirectly(): boolean {
+  const started = process.argv[1];
+  if (started === undefined) return false;
+  try {
+    return realpathSync(started) === realpathSync(import.meta.filename);
+  } catch {
+    return started === import.meta.filename;
+  }
+}
+
+if (startedDirectly()) {
   process.stdin.on('error', () => undefined);
   void main(process.argv.slice(2));
 }

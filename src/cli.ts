@@ -1,6 +1,6 @@
 // The `atalaya` command: starts the server, prints the link and opens the browser.
 //   atalaya [--port <n>] [--demo] [--folder <dir>]... [--view-only] [--no-open] [--help] [--version]
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { stateDirectory } from '../plugin/hooks/protocol.ts';
@@ -107,6 +107,15 @@ function readVersion(): string {
   }
 }
 
+/** The real path of a file (through links), or the path itself when it cannot be resolved. */
+function realpathOr(file: string): string {
+  try {
+    return realpathSync(file);
+  } catch {
+    return file;
+  }
+}
+
 export async function main(argv: readonly string[]): Promise<number> {
   const parsed = parseArgs(argv);
   if ('error' in parsed) {
@@ -177,6 +186,6 @@ export async function main(argv: readonly string[]): Promise<number> {
   return 0;
 }
 
-if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === import.meta.filename) {
+if (process.argv[1] !== undefined && realpathOr(path.resolve(process.argv[1])) === realpathOr(import.meta.filename)) {
   process.exitCode = await main(process.argv.slice(2));
 }
