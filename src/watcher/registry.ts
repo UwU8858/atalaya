@@ -3,7 +3,7 @@
 // The format is not documented: reading is tolerant and anything not understood is ignored.
 //
 // Only `<pid>.json` files are read, and only the fields used here. Never any `.key` file. Read-only.
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { isSessionId } from '../shared/ids.ts';
 
@@ -61,8 +61,20 @@ export function processStartTime(pid: number, procDir = '/proc'): string | null 
   }
 }
 
+/** Signal 0 only asks whether the process exists ("not allowed" still means it does). */
+export function aliveBySignal(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (cause) {
+    return (cause as { code?: unknown }).code === 'EPERM';
+  }
+}
+
 /** Is the process that wrote the entry still alive (same pid and same start)? */
 export function isProcessAlive(pid: number, procStart: string | null, procDir = '/proc'): boolean {
+  // Without /proc (macOS) the start time cannot be read: ask the system whether the process exists.
+  if (procDir === '/proc' && !existsSync('/proc/self/stat')) return aliveBySignal(pid);
   const start = processStartTime(pid, procDir);
   if (start === null) return false;
   return procStart === null || procStart === start;

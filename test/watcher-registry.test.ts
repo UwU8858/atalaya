@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import {
+  aliveBySignal,
   isProcessAlive,
   normalizedStatus,
   processStartTime,
@@ -134,4 +135,10 @@ test('readRegistry keeps only live sessions, newest per session, and never reads
 
 test('readRegistry returns an empty map when the folder does not exist', () => {
   assert.equal(readRegistry(path.join(root, 'missing'), procDir).size, 0);
+});
+
+test('without /proc (macOS) a process is alive when the system says it exists', () => {
+  assert.equal(aliveBySignal(process.pid), true);
+  assert.equal(aliveBySignal(2_000_000_000), false);
+  assert.equal(isProcessAlive(process.pid, null), true);
 });
