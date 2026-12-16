@@ -28,7 +28,9 @@ First public release.
 ### Fixed
 - A failed start (for example, the port is taken) no longer leaves the demo's temporary folder behind.
 - Tests remove their temporary folders.
-- On macOS, new transcript folders are found by a quicker safety rescan.
+- **The hook client never started when its path went through a link** (found on macOS, where `/tmp` and `/var` are links; it also affects a linked plugin folder): the terminal was silently never asked. It now compares real paths. The command does the same.
+- On macOS, a terminal's process was always taken for dead (there is no `/proc`); the system is now asked.
+- On macOS, new transcript folders are found by a quicker safety rescan, and a spurious event for the watched folder itself is ignored.
 
 ### Not supported
 - Windows: Atalaya uses Unix sockets and `/bin/sh`. Use WSL.
