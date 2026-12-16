@@ -5,7 +5,7 @@ and easy to review.
 
 ## Set up
 
-You need **Node 24 or newer** (see `.node-version`) and npm. Windows is not supported (use WSL).
+You need **Node 24.11 or newer** (see `.node-version`) and npm. Windows is not supported (use WSL).
 
 ```sh
 git clone https://github.com/UwU8858/atalaya.git

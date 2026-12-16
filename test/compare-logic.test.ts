@@ -26,7 +26,7 @@ interface Logic {
   starsText(n: number): string;
   agoText(ms: number, now: number, lang: string, today: string): string;
   reputationLine(rep: Rep | null | undefined, now: number, lang: string, w: Words): string;
-  offerWhen(offer: OfferLike, lang: string): string;
+  offerWhen(offer: OfferLike, lang: string, now?: number): string;
   offerLabel(offer: OfferLike, lang: string, t: Words, name?: string): string;
   offerSummary(offer: OfferLike, lang: string, t: Words, name?: string): string;
   offerIntro(offer: OfferLike, lang: string, t: Words): string;
@@ -197,16 +197,25 @@ describe('naming an offer that came without a task', () => {
         for (const s of [logic.offerLabel(o, lang, t), logic.offerSummary(o, lang, t), logic.offerIntro(o, lang, t)]) assert.doesNotMatch(s, bad, `${lang}: "${s}"`);
       }
     }
-    assert.match(logic.offerLabel(offer(), 'en', en), /^demo-api · .*2026/);
+    assert.match(logic.offerLabel(offer(), 'en', en), /^Offer in demo-api · /);
+    assert.equal(logic.offerLabel(offer({ createdMs: 0 }), 'es', text.CMP.es), 'Oferta en demo-api');
     assert.equal(logic.offerLabel(offer({ project: '', createdMs: 0 }), 'en', en), 'Offer');
   });
+  it('shows only the time for an offer of today, and the day for an older one (never a year: it looks like a title)', () => {
+    const made = new Date(2026, 11, 15, 3, 30).getTime();
+    const sameDay = new Date(2026, 11, 15, 20, 0).getTime();
+    const later = new Date(2026, 11, 17, 8, 0).getTime();
+    assert.match(logic.offerWhen(offer({ createdMs: made }), 'en', sameDay), /^3:30\s?AM$/);
+    assert.match(logic.offerWhen(offer({ createdMs: made }), 'en', later), /^Dec 15.*3:30\s?AM$/);
+    assert.doesNotMatch(logic.offerWhen(offer({ createdMs: made }), 'es', later), /2026/);
+  });
   it('uses the name of the result when it is known and the offer has no task', () => {
-    assert.equal(logic.offerLabel(offer(), 'en', en, 'date-fix'), 'demo-api · date-fix');
+    assert.equal(logic.offerLabel(offer(), 'en', en, 'date-fix'), 'Offer in demo-api · date-fix');
   });
   it('the dialog line names project, date, candidates and cost', () => {
     const line = logic.offerIntro(offer(), 'en', en);
     assert.match(line, /demo-api/);
-    assert.match(line, /2026/);
+    assert.match(line, /^Offer in demo-api · /);
     assert.match(line, /2 candidates/);
     assert.match(line, /\$2\.10/);
     assert.match(logic.offerIntro(offer({ candidates: [{}], estimateUsd: null }), 'es', text.CMP.es), /1 candidato(?!s)/);

@@ -101,18 +101,22 @@ export const reputationLine = (rep, now, lang, w) => [...reputationParts(rep, no
 
 const clean = (s) => (typeof s === 'string' ? s.trim() : '');
 
-/** "Dec 15, 2026, 9:30 AM" in the language of the page; '' when the offer has no date. */
-export function offerWhen(offer, lang) {
+/** "9:30 AM" for an offer made today, "Dec 14, 4:05 PM" for an older one, in the language of the page; '' when it has no date. */
+export function offerWhen(offer, lang, now = Date.now()) {
   if (!Number.isFinite(offer.createdMs) || offer.createdMs <= 0) return '';
-  return new Intl.DateTimeFormat(lang === 'es' ? 'es' : 'en', { dateStyle: 'medium', timeStyle: 'short' }).format(offer.createdMs);
+  const locale = lang === 'es' ? 'es' : 'en';
+  const sameDay = new Date(offer.createdMs).toDateString() === new Date(now).toDateString();
+  return new Intl.DateTimeFormat(locale, sameDay ? { timeStyle: 'short' } : { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(offer.createdMs);
 }
 
-/** The name of an offer: its task, else "project · date" (or the name of its result), else the word "Offer". */
+/** The name of an offer: its task, else "Offer in project · time" (or the name of its result), else the word "Offer". */
 export function offerLabel(offer, lang, t, name = '') {
   const task = clean(offer.task);
   if (task !== '') return task;
-  const parts = [clean(offer.project), clean(name) || offerWhen(offer, lang)].filter((p) => p !== '');
-  return parts.length === 0 ? t.offerWord : parts.join(' · ');
+  const project = clean(offer.project);
+  const head = project === '' ? t.offerWord : t.offerIn(project);
+  const tail = clean(name) || offerWhen(offer, lang);
+  return tail === '' ? head : `${head} · ${tail}`;
 }
 
 /** The line under the title of the Compare view: "project · task", or the fallback name (which already has the project). */
@@ -127,5 +131,5 @@ export function offerIntro(offer, lang, t) {
   const task = clean(offer.task);
   if (task !== '') return `${t.task}: ${task}`;
   const cost = typeof offer.estimateUsd === 'number' ? t.cost(offer.estimateUsd) : '';
-  return `${t.offerWord}: ${[offerLabel(offer, lang, t), t.candidatesN(offer.candidates.length), cost].filter((p) => p !== '').join(' · ')}`;
+  return [offerLabel(offer, lang, t), t.candidatesN(offer.candidates.length), cost].filter((p) => p !== '').join(' · ');
 }

@@ -376,7 +376,6 @@ legend { font-weight: 500; padding: 0; margin-bottom: 6px; }
 .badge[data-running='yes'] { animation: pulse 1.8s ease-in-out infinite; }
 #compare-btn[aria-pressed='true'] { border-color: var(--ink); }
 
-.offers { margin-bottom: 12px; }
 .card.offer { border-left: 4px solid var(--violet-bar); }
 .card.offer .est { color: var(--violet); margin-left: 4px; white-space: nowrap; }
 .note.bad, .warnbar { color: var(--red); }

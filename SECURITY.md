@@ -15,8 +15,5 @@ ones. That makes it a sensitive tool: a mistake in it is a mistake in what your 
 
 ## Reporting a problem
 
-Please use **GitHub Security Advisories** of the project's repository ("Security" tab, "Report a vulnerability"), not a
-public issue and not e-mail. Say what you did, what you expected and what happened; a small script is the best proof.
-Please do not include real data from your terminals. We answer in the advisory within 7 days.
-
-Only the latest release is supported.
+Say what you did, what you expected and what happened; a small script is the best proof. The channel, the answer time and the
+supported versions are in the five lines above.

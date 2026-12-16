@@ -3,7 +3,6 @@ import { COMPACT, RANK, terminals, flows, notices, waits, waitEls, T, ui } from 
 import { $, el, ago, stateName } from './dom.js';
 import { waitElement, attachRow } from './asks.js';
 import { choose } from './render.js';
-import { compare } from './compare-host.js';
 
 export function ordered() {
   return [...terminals.values()].sort((a, b) => {
@@ -98,7 +97,7 @@ export function renderList() {
   const showEmpty = all.length === 0 && (ui.conn === 'live' || ui.conn === 'connecting') && ui.health !== 'starting' && ui.health !== 'no_claude';
   empty.hidden = !showEmpty;
   list.hidden = all.length === 0;
-  list.parentElement.hidden = all.length === 0 && !showEmpty && !compare.hasCards();
+  list.parentElement.hidden = all.length === 0 && !showEmpty;
   if (showEmpty) {
     $('list-empty-title').textContent = t.emptyTitle;
     $('list-empty-text').textContent = ui.can.open ? t.emptyText : t.emptyTextNoOpen;

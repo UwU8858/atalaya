@@ -17,7 +17,7 @@ you, and open a new one. Nothing leaves your machine.
 
 ## Quick start
 
-**Requires Node 24 or newer** (`node --version`). macOS and Linux; on Windows use WSL.
+**Requires Node 24.11 or newer** (`node --version`) and Claude Code 2.1 or newer (tested with 2.1.347). macOS and Linux; on Windows use WSL.
 
 ```sh
 git clone https://github.com/UwU8858/atalaya.git && cd atalaya && npm ci --ignore-scripts && npm start -- --demo
@@ -71,16 +71,9 @@ npm start -- --folder /some/projects
 
 Only inside the folders you list, never your home folder. The new terminal starts in `default` permission mode.
 
-## Compare: is that repository worth it?
+## Compare
 
-An **offer** is a proposal that the [critical-thinking](https://github.com/UwU8858/critical-thinking-claude) plugin writes
-while you work (not you, not Atalaya): "I found a repository or skill; want me to test it against plain Claude?". If you use
-that plugin, it can offer to test a
-repository or skill it found against plain Claude. Atalaya shows the offer, asks before anything runs (**the only thing that
-spends money**), and shows one column per option with how much each repository can be trusted:
-`Established · ★ 1.2k · updated 2 weeks ago · MIT`. Atalaya never installs anything. [Read more](docs/compare.md).
-
-![Compare: one column per option, Claude alone first](docs/images/atalaya-compare.png)
+If you use the [critical-thinking](https://github.com/UwU8858/critical-thinking-claude) plugin, a button of the page tests what it found against plain Claude, only after you confirm. See [docs/compare.md](docs/compare.md).
 
 ## Questions
 

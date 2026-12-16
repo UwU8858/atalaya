@@ -1,5 +1,5 @@
 // @ts-check
-// The Compare view: the "found a repository" card, the confirmation before anything is run, the progress, and the
+// The Compare view (behind the Compare button, whose badge counts the offers waiting for a yes): the "found a repository" card, the confirmation before anything is run, the progress, and the
 // result (one column per option, Claude alone first; the rows line up so each thing is read from side to side).
 //  - Text is set with textContent only (Trusted Types is on). Diffs and everything else from the plugin's files are text.
 //  - Pages other people's code produced are shown in <iframe sandbox="">: no scripts, no forms, no access to this page.
@@ -46,7 +46,7 @@ export function createCompare(host) {
   const dialogs = createDialogs(host, S, L, act);
   const cols = createColumns(host, S, L, act);
   Object.assign(act, { repRow: list.repRow, confirmRun: dialogs.confirmRun, adoptSheet: dialogs.adoptSheet, dismiss: list.dismiss });
-  const { installHelp, offerCard, renderCards } = list;
+  const { installHelp, offerCard } = list;
 
   // -------------------------------------------------------------------------------------------------------------
   // The view
@@ -69,7 +69,7 @@ export function createCompare(host) {
 
   function ensureSelection() {
     if (sel !== null && offerById(sel) !== undefined) return;
-    const pick = offers().find((o) => o.status === 'running') ?? offers().find((o) => o.status === 'done') ?? offers().find((o) => o.status === 'pending') ?? offers()[0];
+    const pick = offers().find((o) => o.status === 'running') ?? offers().find((o) => o.status === 'pending') ?? offers().find((o) => o.status === 'done') ?? offers()[0];
     sel = pick?.id ?? null;
   }
 
@@ -207,7 +207,6 @@ export function createCompare(host) {
     nav.setAttribute('aria-pressed', open ? 'true' : 'false');
     $('view-terminals').hidden = open;
     $('view-compare').hidden = !open;
-    renderCards();
     if (!open) return;
     ensureSelection();
     void loadResult();
@@ -231,6 +230,5 @@ export function createCompare(host) {
     },
     render,
     isOpen: () => open,
-    hasCards: () => offers().length > 0,
   };
 }

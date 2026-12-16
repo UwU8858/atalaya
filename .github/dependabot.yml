@@ -19,7 +19,7 @@ updates:
       # TypeScript 7 (seen in PR 5). Take it when typescript-eslint supports it.
       - dependency-name: typescript
         update-types: ['version-update:semver-major']
-      # The types must follow the lowest Node the project promises ("engines": >=24), not the newest one: with newer types
+      # The types must follow the lowest Node the project promises ("engines": >=24.11), not the newest one: with newer types
       # the code could use an API that Node 24 does not have.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']

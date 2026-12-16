@@ -1,6 +1,6 @@
 // @ts-check
-// The Compare view, part 1: the reputation line, and the "found a repository" card in the terminal list.
-import { offerLabel, offerWhen, reputationLine } from '../compare-logic.js';
+// The Compare view, part 1: the reputation line, and the "found a repository" card (shown inside the Compare view).
+import { offerLabel, reputationLine } from '../compare-logic.js';
 
 /** `S` is the state the parts of the Compare view share; `act` is what the other parts offer (filled in by compare.js). */
 export function createList(host, S, L, act) {
@@ -29,7 +29,7 @@ export function createList(host, S, L, act) {
   }
 
   // -------------------------------------------------------------------------------------------------------------
-  // Offer card (in the terminal list)
+  // Offer card (inside the Compare view)
 
   function installHelp() {
     const t = L();
@@ -45,7 +45,7 @@ export function createList(host, S, L, act) {
   function offerCard(offer) {
     const t = L();
     const item = el('li', { class: 'card offer' });
-    const head = el('div', { class: 'row1' }, el('span', { class: 'name', text: offer.task.trim() !== '' ? offer.task : offer.project === '' ? offerLabel(offer, host.lang(), t) : offerWhen(offer, host.lang()) || offer.project }), el('span', { class: 'proj', text: offer.project }));
+    const head = el('div', { class: 'row1' }, el('span', { class: 'name', text: offerLabel(offer, host.lang(), t) }), el('span', { class: 'proj', text: offer.project }));
     item.append(head);
     if (offer.status === 'running') {
       const p = offer.progress;
@@ -90,20 +90,10 @@ export function createList(host, S, L, act) {
     return item;
   }
 
-  function renderCards() {
-    const box = $('offers');
-    // Waiting, running and failed offers, and only the latest finished one (the rest are in the Compare view).
-    const finished = offers().filter((o) => o.status === 'done').slice(0, 1);
-    const list = [...offers().filter((o) => o.status !== 'done'), ...finished];
-    box.replaceChildren(...(list.length === 0 ? [] : [el('ul', { class: 'cards offers-list' }, ...list.map(offerCard))]));
-    box.hidden = list.length === 0;
-  }
-
-
   async function dismiss(offer) {
     const result = await host.send(`/api/compare/${offer.id}/dismiss`, {});
     if (!result.ok) host.say(result.status === 0 ? L().sendFailed : (result.body.message ?? L().sendFailed));
   }
 
-  return { repRow, installHelp, offerCard, renderCards, dismiss };
+  return { repRow, installHelp, offerCard, dismiss };
 }

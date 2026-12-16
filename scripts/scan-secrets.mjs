@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 
 const probe = spawnSync('gitleaks', ['version'], { stdio: 'ignore' });
 if (probe.error || probe.status !== 0) {
-  console.warn('scan-secrets: gitleaks is not installed, skipping (see README, "Development").');
+  console.warn('scan-secrets: gitleaks is not installed, skipping (see CONTRIBUTING.md).');
   process.exit(process.env.CI ? 1 : 0);
 }
 const dir = spawnSync('gitleaks', ['dir', '--no-banner', '--redact', '.'], { stdio: 'inherit' });

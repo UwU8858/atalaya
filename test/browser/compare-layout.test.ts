@@ -53,7 +53,7 @@ describe('an offer without a task in the Compare view', () => {
         await page.waitForSelector('.panel');
         assert.ok(!(await overflowsSideways(page)), `no sideways scroll on the ${name}`);
         const summary = (await page.locator('.cmp-top .summary').innerText()).trim();
-        assert.match(summary, /^demo-api · .*2026/);
+        assert.match(summary, /^Offer in demo-api · /);
         const box = await page.locator('.cmp-top .summary').boundingBox();
         assert.ok(box !== null && box.x >= 0 && box.x + box.width <= width, 'the line stays inside the screen');
         await page.locator('#view-compare [data-k="offer-compare-20261215-093000-0a5e11"]').click();

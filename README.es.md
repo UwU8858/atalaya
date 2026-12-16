@@ -17,7 +17,7 @@ esperan y abrir una nueva. Nada sale de tu máquina.
 
 ## Inicio rápido
 
-**Requiere Node 24 o más nuevo** (`node --version`). macOS y Linux; en Windows usa WSL.
+**Requiere Node 24.11 o más nuevo** (`node --version`) y Claude Code 2.1 o más nuevo (probado con 2.1.347). macOS y Linux; en Windows usa WSL.
 
 ```sh
 git clone https://github.com/UwU8858/atalaya.git && cd atalaya && npm ci --ignore-scripts && npm start -- --demo
@@ -71,16 +71,9 @@ npm start -- --folder /mis/proyectos
 
 Solo dentro de las carpetas que listes, nunca tu carpeta personal. La terminal nueva arranca en modo de permisos `default`.
 
-## Comparar: ¿vale la pena ese repositorio?
+## Comparar
 
-Una **oferta** es una propuesta que escribe el plugin [critical-thinking](https://github.com/UwU8858/critical-thinking-claude)
-mientras trabajas (no tú ni Atalaya): «encontré un repositorio o skill; ¿lo pruebo contra Claude solo?». Si usas ese plugin,
-puede ofrecerte probar un
-repositorio o skill que encontró contra Claude solo. Atalaya muestra la oferta, pregunta antes de correr nada (**lo único que
-gasta dinero**) y muestra una columna por opción con cuánta confianza merece cada repositorio:
-`Consolidado · ★ 1.2k · actualizado hace 2 semanas · MIT`. Atalaya nunca instala nada. [Más](docs/compare.md) (en inglés).
-
-![Comparar: una columna por opción, Claude solo primero](docs/images/atalaya-compare.png)
+Si usas el plugin [critical-thinking](https://github.com/UwU8858/critical-thinking-claude), un botón de la página prueba lo que encontró contra Claude solo, y solo después de que confirmes. Mira [docs/compare.md](docs/compare.md) (en inglés).
 
 ## Preguntas
 

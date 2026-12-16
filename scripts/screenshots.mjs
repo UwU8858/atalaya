@@ -87,13 +87,13 @@ async function answerAnimation(tab) {
   writeFileSync(path.join(out, 'atalaya-answer.png'), makeApng(frames));
 }
 
-const compare = async (tab, pick) => {
+// The offers live behind the Compare button: open it and pick one (the design comparison, finished, by default).
+const compare = async (tab, id = '20261213-091000-d35a10') => {
   await tab.click('#compare-btn');
-  await tab.waitForSelector('.col');
-  if (pick) {
-    await tab.selectOption('[data-k="cmp-pick"]', { index: pick });
-    await tab.waitForTimeout(900);
-  }
+  await tab.waitForSelector('[data-k="cmp-pick"]');
+  await tab.selectOption('[data-k="cmp-pick"]', id);
+  await tab.waitForSelector('.col, .offer');
+  await tab.waitForTimeout(900);
 };
 
 try {
@@ -103,16 +103,17 @@ try {
   await page({ viewport: { width: 390, height: 844 }, colorScheme: 'light', isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, (tab) => tab.screenshot({ path: path.join(out, 'atalaya-phone.png') }));
   await page({ viewport: { width: 1100, height: 700 }, colorScheme: 'light' }, answerAnimation);
   await page({ ...desktop, colorScheme: 'light' }, async (tab) => {
-    await compare(tab, 0);
+    await compare(tab);
     await tab.screenshot({ path: path.join(out, 'atalaya-compare.png'), fullPage: true });
   });
   await page({ ...desktop, colorScheme: 'light' }, async (tab) => {
+    await compare(tab, '20261215-101500-a1b2c3');
     await tab.click('[data-k^="offer-compare-"]');
     await tab.waitForSelector('#compare-dialog[open]');
     await tab.screenshot({ path: path.join(out, 'atalaya-confirm.png') });
   });
   await page({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, async (tab) => {
-    await compare(tab, 0);
+    await compare(tab);
     await tab.evaluate(() => document.querySelector('.cols')?.scrollIntoView());
     await tab.evaluate(() => window.scrollBy(0, -70));
     await tab.waitForTimeout(300);
