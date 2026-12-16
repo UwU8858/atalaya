@@ -91,7 +91,8 @@ export class FlowTracker {
         this.#newFolder(folder);
       },
     });
-    const every = options.rescanMs ?? 30_000;
+    // macOS reports new sub-folders late or not at all to a per-folder watch, so its safety net looks more often.
+    const every = options.rescanMs ?? (process.platform === 'darwin' ? 5_000 : 30_000);
     this.#timer = setInterval(() => {
       this.#rescanAll();
     }, every);

@@ -1,7 +1,7 @@
 // E4 attack battery: the routes that answer a terminal. Each test plays an attacker (a web page, another local app, someone
 // without the key, someone replaying an old answer) and checks that nothing reaches the terminal and the wait stays open.
 import assert from 'node:assert/strict';
-import { chmodSync, lstatSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, lstatSync, mkdirSync, readFileSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { after, afterEach, before, describe, it } from 'node:test';
@@ -371,7 +371,7 @@ describe('files of the channel', () => {
     symlinkSync(real, link);
     await assert.rejects(startServer({ port: 0, version: 'x', source: quietSource(), stateDir: link }), /not a folder/);
     assert.deepEqual(statSync(real).isDirectory(), true);
-    rmSync(link);
+    unlinkSync(link);
     writeFileSync(path.join(real, 'x'), '');
   });
 });

@@ -39,7 +39,8 @@ function start(claudeDir: string): FlowTracker {
     // Short waits so the tests are quick; the defaults (100 / 400 ms) are checked by the latency test.
     waitMs: 100,
     maxMs: 400,
-    rescanMs: 60_000,
+    // Linux: inotify is the way and the rescan is a rare net. macOS: new folders may go unnoticed, so the net is quick.
+    rescanMs: process.platform === 'darwin' ? 500 : 60_000,
   });
   return tracker;
 }
