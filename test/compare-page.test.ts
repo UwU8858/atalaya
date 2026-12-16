@@ -1,11 +1,13 @@
 // What the Compare page may and may not do, read from its source (the browser run is checked by hand and in the README).
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 
 const web = path.resolve(import.meta.dirname, '..', 'web');
-const source = readFileSync(path.join(web, 'compare.js'), 'utf8');
+// The view lives in compare.js and in the parts next to it (lib/compare-*.js).
+const parts = ['compare.js', ...readdirSync(path.join(web, 'lib')).filter((f) => f.startsWith('compare-')).map((f) => `lib/${f}`)];
+const source = parts.map((f) => readFileSync(path.join(web, f), 'utf8')).join('\n');
 const css = readFileSync(path.join(web, 'style.css'), 'utf8');
 const words = readFileSync(path.join(web, 'compare-text.js'), 'utf8');
 
