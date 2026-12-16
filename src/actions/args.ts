@@ -6,8 +6,8 @@
 import { cleanMessage } from '../../plugin/hooks/protocol.ts';
 
 /** Lower case letters, digits and hyphens, up to 40 characters. */
-export const NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,39}$/;
-export const TASK_PREFIX = 'Task: ';
+const NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const TASK_PREFIX = 'Task: ';
 export const TASK_MAX_CHARS = 2000;
 
 export class OpenArgumentError extends Error {

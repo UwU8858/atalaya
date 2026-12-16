@@ -18,7 +18,7 @@ const TYPES: Readonly<Record<string, string>> = {
 };
 
 /** Real path of the requested file inside `root`, or null if it does not exist, escapes or is hidden. */
-export function resolveFile(root: string, requested: string): string | null {
+function resolveFile(root: string, requested: string): string | null {
   let relative: string;
   try {
     relative = decodeURIComponent(requested.split('?')[0] ?? '');

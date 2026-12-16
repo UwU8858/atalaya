@@ -15,9 +15,9 @@ import { channelPaths, HOOK_ROUTES } from '../../plugin/hooks/protocol.ts';
 import type { WaitService } from './service.ts';
 
 /** Largest body a hook sends (a Write with a big file is the usual cause). More: 413, and the hook gives up. */
-export const CHANNEL_BODY_MAX = 4 * 1024 * 1024;
+const CHANNEL_BODY_MAX = 4 * 1024 * 1024;
 
-export interface ChannelOptions {
+interface ChannelOptions {
   readonly stateDir: string;
   readonly service: WaitService;
   readonly onRejected?: (reason: string) => void;

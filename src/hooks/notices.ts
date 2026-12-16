@@ -12,7 +12,7 @@ const VERSION = /^\d{1,4}(?:\.\d{1,4}){0,3}$/;
 /** A note about a terminal that has not spoken for this long is gone with the terminal. */
 const STALE_MS = 24 * 3_600_000;
 
-export interface NoticeOptions {
+interface NoticeOptions {
   readonly runDir: string;
   readonly publish: (notices: readonly NodeNotice[]) => void;
   readonly pollMs?: number;

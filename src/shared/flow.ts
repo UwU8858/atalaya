@@ -5,7 +5,7 @@ export const NODE_STATES = ['working', 'needs_permission', 'waiting', 'done', 'f
 export type NodeState = (typeof NODE_STATES)[number];
 
 export const NODE_KINDS = ['session', 'subagent', 'workflow', 'workflow_agent'] as const;
-export type NodeKind = (typeof NODE_KINDS)[number];
+type NodeKind = (typeof NODE_KINDS)[number];
 
 export interface FlowNode {
   readonly id: string;

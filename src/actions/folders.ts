@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-export interface AllowedFolder {
+interface AllowedFolder {
   readonly id: string;
   readonly name: string;
   /** The real path (links followed). */
@@ -18,7 +18,7 @@ export interface AllowedFolder {
 
 export class FolderConfigError extends Error {}
 
-export type Resolution =
+type Resolution =
   | { readonly ok: true; readonly cwd: string; readonly folder: AllowedFolder }
   | { readonly ok: false; readonly status: 400 | 403 | 404 | 409; readonly code: string; readonly message: string };
 
@@ -34,7 +34,7 @@ export function folderId(realPath: string): string {
 }
 
 /** Is `target` inside `base` (or is it `base`)? Both must be real paths. */
-export function isInside(target: string, base: string): boolean {
+function isInside(target: string, base: string): boolean {
   const relative = path.relative(base, target);
   return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
 }

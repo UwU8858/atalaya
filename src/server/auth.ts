@@ -36,7 +36,7 @@ export function artifactReadToken(sessionCsrf: string, offerId: string): string 
 }
 
 /** Wrong start keys allowed per minute. Only wrong keys count: the right one is never locked out. */
-export const WRONG_KEYS_PER_MINUTE = 10;
+const WRONG_KEYS_PER_MINUTE = 10;
 
 export class AuthStore {
   readonly #startKey: string;

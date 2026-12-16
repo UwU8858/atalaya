@@ -50,7 +50,7 @@ export interface WaitClosedEvent {
 }
 
 export const ANSWER_DECISIONS = ['allow', 'deny', 'answer', 'approve_plan', 'change_plan'] as const;
-export type AnswerDecision = (typeof ANSWER_DECISIONS)[number];
+type AnswerDecision = (typeof ANSWER_DECISIONS)[number];
 
 /** Body of POST /api/waits/:id/answer. */
 export interface AnswerBody {

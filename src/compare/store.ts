@@ -45,7 +45,7 @@ export const ARTIFACT_TYPES: Readonly<Record<string, string>> = Object.freeze({
   '.gif': 'image/gif',
 });
 
-export type ReadProblem = 'newer_schema' | 'broken';
+type ReadProblem = 'newer_schema' | 'broken';
 
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const num = (x: unknown): number | null => (typeof x === 'number' && Number.isFinite(x) ? x : null);
@@ -185,7 +185,7 @@ function offerOf(record: Record<string, unknown>, progress: ProgressView | null)
   };
 }
 
-export interface OffersRead {
+interface OffersRead {
   readonly offers: readonly OfferView[];
   readonly problem: ReadProblem | null;
 }

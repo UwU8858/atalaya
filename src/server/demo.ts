@@ -194,7 +194,7 @@ function demoWait(id: string, state: TerminalState, sinceMs: number): WaitView |
   return null;
 }
 
-export interface DemoOptions {
+interface DemoOptions {
   readonly now?: () => number;
   /** How often a terminal moves to the next step. */
   readonly intervalMs?: number;

@@ -24,7 +24,7 @@ const FIND_EVERY_MS = 300;
 const FIND_FOR_MS = 2 * 60_000;
 const SKIP_DIRS = new Set(['memory', 'tool-results']);
 
-export interface TrackerOptions {
+interface TrackerOptions {
   /** Claude Code's folder (normally `~/.claude`); the transcripts are under `projects/`. */
   readonly claudeDir: string;
   readonly now?: () => number;
@@ -37,7 +37,7 @@ export interface TrackerOptions {
   readonly rescanMs?: number;
 }
 
-export interface TrackedSession {
+interface TrackedSession {
   readonly sid: string;
   readonly cwd: string | null;
   /** The terminal's name and state as the list shows them (the root of the tree shows them). */

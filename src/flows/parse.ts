@@ -9,17 +9,17 @@
 import { sanitize } from '../util/sanitize.ts';
 import type { NodeState } from '../shared/flow.ts';
 
-export const MAX_LABEL = 120;
-export const MAX_LINE = 200;
+const MAX_LABEL = 120;
+const MAX_LINE = 200;
 /** Rows bigger than this are never parsed whole (a tool result can weigh megabytes). */
 const MAX_PARSE_BYTES = 256 * 1024;
 /** The row `type` is always near the start; looking only there avoids scanning huge lines. */
 const HEAD = /"type":"(assistant|user|system)"/;
 const HEAD_BYTES = 2_000;
 
-export type Obj = Record<string, unknown>;
+type Obj = Record<string, unknown>;
 
-export function asObject(value: unknown): Obj | null {
+function asObject(value: unknown): Obj | null {
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Obj) : null;
 }
 
@@ -28,7 +28,7 @@ function str(value: unknown): string | null {
 }
 
 /** Ids that name a file or folder are checked before they are ever put into a path. */
-export const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
 export function safeId(value: unknown): string | null {
   return typeof value === 'string' && SAFE_ID.test(value) ? value : null;
@@ -76,7 +76,7 @@ export type RowEvent =
   | { readonly type: 'tool_use'; readonly id: string; readonly name: string; readonly question: string | null; readonly ts: number | null }
   | { readonly type: 'turn_end'; readonly ts: number | null };
 
-export interface ParseOptions {
+interface ParseOptions {
   /** A subagent transcript: only what it says and the tools it waits on (no launches, no results parsing). */
   readonly lite?: boolean;
 }

@@ -25,6 +25,8 @@ npm run check:pack             # the published package runs from node_modules
 ```
 
 - Every bug fix comes with a test that fails without it.
+- Browser tests use Playwright's own Chromium. To use another one, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to its file
+  (or `PLAYWRIGHT_BROWSERS_PATH` to a folder of browsers). On a machine missing system libraries, set `LD_LIBRARY_PATH`.
 - `npm run scan:secrets` needs [gitleaks](https://github.com/gitleaks/gitleaks) (CI always runs it).
 - Never put real data in a test, a picture or an example: no names, paths, e-mails, session ids or keys. `npm run scan` checks.
 - Text on the page is English and Spanish. Both, always. Set text with `textContent`, never HTML.

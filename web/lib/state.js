@@ -40,14 +40,14 @@ export const ui = {
   theme: pickTheme(),
 };
 
-export function pickLanguage() {
+function pickLanguage() {
   const saved = readSaved('atalaya-lang');
   if (saved === 'en' || saved === 'es') return saved;
   const asked = (navigator.languages ?? [navigator.language ?? 'en']).find((l) => /^(en|es)\b/i.test(l)) ?? 'en';
   return asked.toLowerCase().startsWith('es') ? 'es' : 'en';
 }
 
-export function pickTheme() {
+function pickTheme() {
   const saved = readSaved('atalaya-theme');
   if (saved === 'light' || saved === 'dark') return saved;
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
@@ -72,7 +72,7 @@ export function save(key, value) {
 export const T = () => TEXT[ui.lang];
 
 /** POST JSON with the CSRF token; returns { ok, status, body } (status 0 when the server did not answer). */
-export function readCsrf() {
+function readCsrf() {
   try {
     return sessionStorage.getItem('atalaya-csrf') ?? '';
   } catch {

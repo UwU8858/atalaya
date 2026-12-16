@@ -8,7 +8,7 @@
 import { existsSync, watch, type FSWatcher } from 'node:fs';
 import path from 'node:path';
 
-export interface TranscriptWatcherOptions {
+interface TranscriptWatcherOptions {
   readonly root: string;
   /** Wait after the last change before reading (ms). */
   readonly waitMs: number;

@@ -6,14 +6,14 @@
 //  - A line longer than `chunkBytes` is skipped, not buffered.
 import { closeSync, fstatSync, openSync, readSync, statSync } from 'node:fs';
 
-export interface LineReaderOptions {
+interface LineReaderOptions {
   /** Start this many bytes before the end on the first read (default: from the beginning). */
   readonly tailBytes?: number;
   /** Most bytes read per call (default 4 MiB). More is read on the next call. */
   readonly chunkBytes?: number;
 }
 
-export interface LineBatch {
+interface LineBatch {
   readonly lines: readonly string[];
   /** The file was replaced or shrank and is being read again from the start. */
   readonly restarted: boolean;

@@ -5,7 +5,7 @@ import { accessSync, constants } from 'node:fs';
 import path from 'node:path';
 
 /** Variables that reach child processes. Everything else stays out (above all CLAUDE_* and ANTHROPIC_*). */
-export const ALLOWED_VARIABLES = [
+const ALLOWED_VARIABLES = [
   'PATH',
   'HOME',
   'USER',
@@ -74,7 +74,7 @@ export interface ProcessResult {
   readonly error: string | null;
 }
 
-export interface ProcessOptions {
+interface ProcessOptions {
   readonly timeoutMs: number;
   readonly cwd?: string;
   readonly env?: Record<string, string>;

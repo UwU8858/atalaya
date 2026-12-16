@@ -1,7 +1,6 @@
 // Where the terminals come from. The server only knows this small interface:
 //  - the demo source (invented data, never touches Claude Code);
 //  - the live source (watcher.ts: `claude agents`, the session registry and the transcripts);
-//  - the empty source (what `createEmptySource` returns: nothing to show).
 import type { EventType, FlowEvent, HistorySegment, NodeNotice, SourceHealth, TerminalEvent, TerminalView } from '../shared/api.ts';
 import type { WaitClosedEvent, WaitView } from '../shared/waits.ts';
 import type { FlowNode } from '../shared/flow.ts';
@@ -38,15 +37,4 @@ export interface StateSource {
     onWait?: (type: Extract<EventType, 'wait' | 'wait_closed'>, data: WaitView | WaitClosedEvent) => void,
   ): void;
   stop(): void;
-}
-
-export function createEmptySource(): StateSource {
-  return {
-    demo: false,
-    health: () => 'ok',
-    terminals: () => [],
-    flows: () => ({}),
-    start: () => undefined,
-    stop: () => undefined,
-  };
 }

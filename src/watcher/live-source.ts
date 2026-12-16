@@ -29,7 +29,7 @@ export interface LiveOptions {
   readonly planPending?: (sessionId: string) => boolean;
 }
 
-export interface LiveSource extends StateSource {
+interface LiveSource extends StateSource {
   readonly lookoutStats: () => LookoutStats | null;
 }
 

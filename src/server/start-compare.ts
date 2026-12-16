@@ -9,7 +9,7 @@ import type { StartOptions } from './listen.ts';
 import type { EventHub } from './sse.ts';
 import type { StateSource } from './source.ts';
 
-export interface CompareSetup {
+interface CompareSetup {
   readonly compare: CompareService;
   readonly compareDataDir: string;
   /** The demo's private folder, to remove when the server stops (null outside demo mode). */

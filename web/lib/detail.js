@@ -3,14 +3,14 @@ import { terminals, flows, T, ui } from './state.js';
 import { $, el, clock, span, stateName } from './dom.js';
 import { attachRow } from './asks.js';
 
-export function nodeState(n) {
+function nodeState(n) {
   const fn = T().node[n.state] ?? T().node.unknown;
   if (n.state === 'working') return fn(n.startedMs === null ? '' : span(Date.now() - n.startedMs));
   if (n.state === 'done' || n.state === 'failed') return fn(n.startedMs !== null && n.endedMs !== null ? span(n.endedMs - n.startedMs) : '');
   return fn();
 }
 
-export function eventRow(time, markClass, live, ...body) {
+function eventRow(time, markClass, live, ...body) {
   return el(
     'li',
     { class: 'ev' },

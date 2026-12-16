@@ -261,6 +261,6 @@ describe('phone and dark mode', () => {
       await page.waitForSelector('.col');
       const ratios = [...onTheOffer, ...(await ratiosOf())];
       assert.ok(ratios.length >= 3);
-      for (const { word, ratio } of ratios) assert.ok(ratio >= 4.5, `${word}: contrast ${ratio.toFixed(2)}`);
+      for (const { word, ratio } of ratios) assert.ok(ratio >= 4.5, `${String(word)}: contrast ${ratio.toFixed(2)}`);
     }));
 });

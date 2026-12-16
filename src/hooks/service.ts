@@ -31,7 +31,7 @@ import { ACCEPTS, type AnswerBody, type WaitClosedEvent, type WaitOutcome, type 
 import { classifyRequest } from './classify.ts';
 import { PendingWaits, type LiveWait } from './pending-waits.ts';
 
-export interface WaitServiceOptions {
+interface WaitServiceOptions {
   readonly now: () => number;
   readonly publish: (type: Extract<EventType, 'wait' | 'wait_closed'>, data: WaitView | WaitClosedEvent) => void;
   /** Something happened in a session: look at `claude agents` soon and classify its terminal again. */
@@ -47,7 +47,7 @@ export interface WaitServiceOptions {
   readonly maxPerSession?: number;
 }
 
-export type AnswerResult =
+type AnswerResult =
   | { readonly ok: true; readonly outcome: 'answered' }
   | { readonly ok: false; readonly status: 400 | 403 | 404 | 409; readonly code: string; readonly message: string };
 

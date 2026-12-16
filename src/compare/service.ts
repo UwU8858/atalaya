@@ -11,7 +11,7 @@ import { sanitize } from '../util/sanitize.ts';
 import { findOffer, OFFERS_FILE, readOffers, readProgress } from './store.ts';
 import { statSync } from 'node:fs';
 
-export const COMPARE_TIMEOUT_MS = 30 * 60_000;
+const COMPARE_TIMEOUT_MS = 30 * 60_000;
 const DISMISS_TIMEOUT_MS = 20_000;
 
 export interface ExecResult {
@@ -52,13 +52,13 @@ export function pluginActions(options: { ctDir: string; dataDir: string; timeout
   };
 }
 
-export type StartResult =
+type StartResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly status: number; readonly code: string; readonly message: string };
 
 const refuse = (status: number, code: string, message: string): StartResult => ({ ok: false, status, code, message });
 
-export interface ServiceOptions {
+interface ServiceOptions {
   readonly dataDir: string;
   /** Null: the plugin was not found, so nothing can be run (the page says how to install it). */
   readonly actions: PluginActions | null;

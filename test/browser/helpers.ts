@@ -2,7 +2,8 @@
 // collect what went wrong in the page. One browser at a time (`npm run test:browser` runs the files one after another).
 //
 // The browser comes from Playwright's own download (`npx playwright-core install chromium`, which CI does). To use
-// another folder of browsers, set PLAYWRIGHT_BROWSERS_PATH; on a machine missing system libraries, LD_LIBRARY_PATH.
+// another folder of browsers, set PLAYWRIGHT_BROWSERS_PATH; to use one Chromium file, PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
+// on a machine missing system libraries, LD_LIBRARY_PATH.
 import { spawn } from 'node:child_process';
 import { appendFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -46,8 +47,14 @@ export function startDemo(): Promise<Demo> {
   });
 }
 
+/** Launch options from the environment: PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH, when set, is the Chromium to run (instead of Playwright's own download). */
+export function launchOptions(env: NodeJS.ProcessEnv = process.env): { executablePath?: string } {
+  const executablePath = env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
+  return executablePath === undefined || executablePath === '' ? {} : { executablePath };
+}
+
 export async function launch(): Promise<Browser> {
-  return chromium.launch();
+  return chromium.launch(launchOptions());
 }
 
 export interface Opened {

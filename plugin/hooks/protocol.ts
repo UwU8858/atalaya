@@ -47,7 +47,7 @@ export const HOOK_HEADERS = Object.freeze({
 
 /** Events the async hooks report. Anything else is ignored. */
 export const HOOK_EVENTS = ['session-start', 'user-prompt-submit', 'stop', 'session-end'] as const;
-export type HookEvent = (typeof HOOK_EVENTS)[number];
+type HookEvent = (typeof HOOK_EVENTS)[number];
 
 export function isHookEvent(value: unknown): value is HookEvent {
   return typeof value === 'string' && (HOOK_EVENTS as readonly string[]).includes(value);
@@ -90,7 +90,7 @@ export function readPermissionInput(data: unknown): PermissionInput | null {
   };
 }
 
-export interface Question {
+interface Question {
   readonly question: string;
   readonly header: string | null;
   readonly options: readonly { readonly label: string; readonly description: string | null }[];
@@ -162,7 +162,7 @@ function output(decision: Record<string, unknown>): string {
   return JSON.stringify({ hookSpecificOutput: { hookEventName: 'PermissionRequest', decision } });
 }
 
-export type BuiltOutput =
+type BuiltOutput =
   | { readonly ok: true; readonly output: string; readonly result: string }
   | { readonly ok: false; readonly reason: string };
 

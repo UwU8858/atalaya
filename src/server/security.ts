@@ -62,7 +62,7 @@ function pathOnly(url: string): string {
 }
 
 /** Plain paths only: no percent-encoding, no `;`, no `\`, no empty, `.` or `..` segments. */
-export function isCanonicalPath(route: string): boolean {
+function isCanonicalPath(route: string): boolean {
   if (!/^\/[A-Za-z0-9._~/-]*$/.test(route)) return false;
   return !route.slice(1).split('/').some((segment, i, all) => segment === '.' || segment === '..' || (segment === '' && i < all.length - 1));
 }
@@ -79,13 +79,13 @@ function header(req: FastifyRequest, name: string): string | undefined {
   return Array.isArray(value) ? value.join(',') : value;
 }
 
-export function isJson(type: string | undefined): boolean {
+function isJson(type: string | undefined): boolean {
   if (type === undefined) return false;
   return type.split(';')[0]?.trim().toLowerCase() === 'application/json';
 }
 
 /** Per-group limit over a sliding 60 s window (one user, one machine). */
-export class RateLimiter {
+class RateLimiter {
   readonly #marks = new Map<RateGroup, number[]>();
 
   allow(group: RateGroup, limit: number, now: number): boolean {

@@ -27,7 +27,7 @@ export interface LookoutTimings {
   readonly registryDebounceMs: number;
 }
 
-export const LOOKOUT_TIMINGS: LookoutTimings = Object.freeze({
+const LOOKOUT_TIMINGS: LookoutTimings = Object.freeze({
   minGapMs: 3_000,
   groupMs: 250,
   flapMs: 60_000,
@@ -37,9 +37,9 @@ export const LOOKOUT_TIMINGS: LookoutTimings = Object.freeze({
   registryDebounceMs: 100,
 });
 
-export type QueryReason = 'start' | 'registry' | 'process' | 'safety' | 'flap' | 'manual';
+type QueryReason = 'start' | 'registry' | 'process' | 'safety' | 'flap' | 'manual';
 
-export interface LookoutOptions {
+interface LookoutOptions {
   /** Runs `claude agents --json --all`; null when `claude` is not installed. */
   readonly ask: () => Promise<ProcessResult | null>;
   readonly terminals: Terminals;

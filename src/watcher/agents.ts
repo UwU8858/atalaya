@@ -3,9 +3,9 @@
 // An empty or malformed id is never accepted: a lookup by empty id once matched a real session.
 import { isSessionId, ID8_PATTERN } from '../shared/ids.ts';
 
-export const KNOWN_KINDS: ReadonlySet<string> = new Set(['interactive', 'background']);
-export const KNOWN_STATUSES: ReadonlySet<string> = new Set(['busy', 'waiting', 'idle']);
-export const KNOWN_STATES: ReadonlySet<string> = new Set(['working', 'blocked', 'done', 'failed', 'stopped']);
+const KNOWN_KINDS: ReadonlySet<string> = new Set(['interactive', 'background']);
+const KNOWN_STATUSES: ReadonlySet<string> = new Set(['busy', 'waiting', 'idle']);
+const KNOWN_STATES: ReadonlySet<string> = new Set(['working', 'blocked', 'done', 'failed', 'stopped']);
 export const KNOWN_WAITING: ReadonlySet<string> = new Set([
   'permission prompt',
   'input needed',

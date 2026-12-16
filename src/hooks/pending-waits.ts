@@ -35,7 +35,7 @@ interface InternalWait extends LiveWait {
   closed: boolean;
 }
 
-export interface WaitCallbacks {
+interface WaitCallbacks {
   /** The server deadline passed (the response was already closed with an empty body). */
   readonly onExpire: (wait: LiveWait) => void;
   /** The client went away (or we cut it) without us closing the wait. */

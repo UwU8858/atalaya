@@ -48,7 +48,7 @@ export interface CandidateView {
   readonly reputation: ReputationView | null;
 }
 
-export interface ProgressRun {
+interface ProgressRun {
   readonly arm: string;
   readonly rep: number;
   readonly status: 'done' | 'error';
@@ -108,7 +108,7 @@ export interface CompareSummary {
 
 export type Verdict = 'baseline' | 'clear_improvement' | 'worse' | 'insufficient' | 'blocked' | 'no_runs';
 
-export interface TestCounts {
+interface TestCounts {
   readonly command: string;
   readonly passed: number | null;
   readonly failed: number | null;

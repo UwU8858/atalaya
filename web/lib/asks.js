@@ -22,7 +22,7 @@ export async function answer(wait, payload) {
   say(result.status === 0 ? T().sendFailed : (result.body.message ?? T().sendFailed));
 }
 
-export function permissionTitle(wait) {
+function permissionTitle(wait) {
   const p = T().perm;
   if (wait.tool === 'Bash' || wait.tool === 'Write' || wait.tool === 'WebFetch' || wait.tool === 'WebSearch') return p[wait.tool];
   if (wait.tool === 'Edit' || wait.tool === 'MultiEdit' || wait.tool === 'NotebookEdit') return p.Edit;
@@ -32,7 +32,7 @@ export function permissionTitle(wait) {
 }
 
 /** A "more" area (reason, changes, other answer) that opens under the buttons. */
-export function moreArea(wait, key, labelText, sendLabel, onSend, multiline = true) {
+function moreArea(wait, key, labelText, sendLabel, onSend, multiline = true) {
   const id = `${key}-${wait.id}`;
   const field = multiline
     ? el('textarea', { id, k: id, rows: 2, maxLength: 2000 })
@@ -61,7 +61,7 @@ export function moreArea(wait, key, labelText, sendLabel, onSend, multiline = tr
 
 /** @param {WaitViewT} wait
  * @returns {HTMLElement} */
-export function waitBlock(wait) {
+function waitBlock(wait) {
   const t = T();
   const who = terminalName(wait.terminalId);
   const ask = el('div', { class: 'ask', 'data-wait': wait.id });
@@ -120,7 +120,7 @@ export function waitBlock(wait) {
   return ask;
 }
 
-export function questionControls(wait, label) {
+function questionControls(wait, label) {
   const t = T();
   const qs = wait.questions ?? [];
   const first = qs[0];
@@ -187,7 +187,7 @@ export function waitElement(wait) {
   return node;
 }
 
-export function refreshWait(id) {
+function refreshWait(id) {
   waitEls.delete(id);
   render();
 }

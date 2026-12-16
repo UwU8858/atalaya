@@ -10,8 +10,8 @@ import path from 'node:path';
 import { allowedEnvironment, resolveExecutable, runProcess, type ProcessResult } from '../util/process.ts';
 
 /** Deadline of an `agents` query and its maximum output (2 MB). */
-export const AGENTS_TIMEOUT_MS = 5_000;
-export const AGENTS_MAX_BYTES = 2 * 1024 * 1024;
+const AGENTS_TIMEOUT_MS = 5_000;
+const AGENTS_MAX_BYTES = 2 * 1024 * 1024;
 const VERSION_TIMEOUT_MS = 10_000;
 const OPEN_TIMEOUT_MS = 30_000;
 
@@ -49,7 +49,7 @@ export function claudeEnvironment(env: NodeJS.ProcessEnv = process.env): Record<
   return { ...allowedEnvironment(env), DISABLE_AUTOUPDATER: '1' };
 }
 
-export interface ClaudeOptions {
+interface ClaudeOptions {
   /** Home folder, used only to look for nvm installs. */
   readonly home: string;
   /** Fixed working folder where `agents` runs. It must not contain a `.claude/` folder. */

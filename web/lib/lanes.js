@@ -3,7 +3,7 @@ import { lanes, terminals, T, ui } from './state.js';
 import { $, el, button, clock, stateName } from './dom.js';
 import { choose } from './render.js';
 
-export function laneOrder() {
+function laneOrder() {
   return [...terminals.values()].sort((a, b) => (lanes.get(a.id)?.[0]?.fromMs ?? a.sinceMs) - (lanes.get(b.id)?.[0]?.fromMs ?? b.sinceMs));
 }
 

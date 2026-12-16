@@ -4,8 +4,7 @@ import { offerLabel, reputationLine } from '../compare-logic.js';
 
 /** `S` is the state the parts of the Compare view share; `act` is what the other parts offer (filled in by compare.js). */
 export function createList(host, S, L, act) {
-  const { el, $ } = host;
-  const offers = () => S.summary.offers;
+  const { el } = host;
 
   // -------------------------------------------------------------------------------------------------------------
   // Reputation: "[Established] ★ 1.2k · updated 2 weeks ago · MIT". The trust level is a word in a tinted pill (never

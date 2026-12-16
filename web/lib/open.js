@@ -4,9 +4,9 @@ import { $, el, say } from './dom.js';
 import { get, send } from './api.js';
 
 export const dialog = $('open-dialog');
-export const openForm = $('open-form');
+const openForm = $('open-form');
 
-export async function loadFolders() {
+async function loadFolders() {
   try {
     const response = await get('/api/folders');
     if (response.ok) ui.folders = (await response.json()).folders ?? [];

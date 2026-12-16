@@ -14,7 +14,7 @@ export function ordered() {
   });
 }
 
-export function flowStats(id) {
+function flowStats(id) {
   const nodes = flows.get(id) ?? [];
   let workflows = 0;
   let agents = 0;

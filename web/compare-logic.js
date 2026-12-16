@@ -21,7 +21,7 @@ export function sorted(result) {
 }
 
 /** An option the numbers can call better than Claude alone, if there is one. */
-export const clearWinner = (result) => sorted(result).find((a) => a.kind !== 'baseline' && a.verdict === 'clear_improvement');
+const clearWinner = (result) => sorted(result).find((a) => a.kind !== 'baseline' && a.verdict === 'clear_improvement');
 
 /**
  * The mark on one column. "best" only for a clear improvement. Without one, "most" goes to the option that worked
@@ -82,7 +82,7 @@ export function agoText(ms, now, lang, today) {
  * The parts of the reputation line, in order, each one only when it is known; `w` holds the words of the language
  * (`w.rep`). Returns [] for no reputation at all (older plugin), so nothing is drawn.
  */
-export function reputationParts(rep, now, lang, w) {
+function reputationParts(rep, now, lang, w) {
   if (rep === null || rep === undefined) return [];
   const parts = [];
   if (rep.stars !== null) parts.push(`★ ${starsText(rep.stars)}`);

@@ -16,7 +16,7 @@ import { finalState, type AgentMeta, type JournalEvent, type RowEvent, type RunS
 
 /** No sign of life for this long and a node is "unknown" instead of "working". */
 export const STALE_MS = 10 * 60_000;
-export const MAX_NODES = 300;
+const MAX_NODES = 300;
 const MAX_PENDING_NOTES = 200;
 
 interface AgentRecord {

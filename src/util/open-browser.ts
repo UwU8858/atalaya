@@ -12,7 +12,7 @@ export interface LaunchedBrowser {
   cleanup: () => void;
 }
 
-export interface OpenDeps {
+interface OpenDeps {
   readonly platform?: NodeJS.Platform;
   readonly env?: Readonly<Record<string, string | undefined>>;
   /** Runs the opener with the file as its only argument. */

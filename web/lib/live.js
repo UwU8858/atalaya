@@ -120,7 +120,7 @@ export function listen() {
   });
 }
 
-export async function recheck() {
+async function recheck() {
   try {
     const response = await get('/api/session');
     if (response.status === 401 || response.status === 403) {

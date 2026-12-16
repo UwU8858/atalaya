@@ -24,7 +24,7 @@ export interface TranscriptFacts {
   planPending?(sid: string): boolean;
 }
 
-export interface TerminalsOptions {
+interface TerminalsOptions {
   readonly now: () => number;
   readonly onChange: (event: TerminalEvent) => void;
   readonly gitInfo: (cwd: string | null) => GitInfo;
@@ -50,7 +50,7 @@ interface Rec {
   published: TerminalView | null;
 }
 
-export interface QueryResult {
+interface QueryResult {
   readonly known: number;
   /** Terminals whose entry Atalaya did not fully understand. */
   readonly unrecognized: number;

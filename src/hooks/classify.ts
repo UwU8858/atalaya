@@ -5,7 +5,7 @@ import { questionsOf, type PermissionInput } from '../../plugin/hooks/protocol.t
 import { sanitize, sanitizeChecked, type Sanitized } from '../util/sanitize.ts';
 import type { WaitKind, WaitQuestion } from '../shared/waits.ts';
 
-export const SUMMARY_MAX = 200;
+const SUMMARY_MAX = 200;
 export const DETAIL_MAX = 2_000;
 const TOOL_MAX = 60;
 const LABEL_MAX = 200;
@@ -38,9 +38,9 @@ function approvable(shown: Sanitized): boolean {
 }
 
 /** More lines than this: the detail starts with a notice that it has to be scrolled. */
-export const LONG_LINES = 40;
+const LONG_LINES = 40;
 /** More lines than this: a box with a scroll bar can hide the end, so the request is incomplete (deny only). */
-export const MAX_LINES = 200;
+const MAX_LINES = 200;
 
 /** Fields with a value (not undefined, null or false) that the page does not already show, as `field: value` lines. */
 function extraFields(entry: Record<string, unknown>, shown: readonly string[]): string[] {

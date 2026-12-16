@@ -9,18 +9,18 @@ export interface Launcher {
   run(args: readonly string[], cwd: string): Promise<ProcessResult | null>;
 }
 
-export interface OpenRequest {
+interface OpenRequest {
   readonly folderId: unknown;
   readonly subfolder?: unknown;
   readonly name: unknown;
   readonly task: unknown;
 }
 
-export type OpenResult =
+type OpenResult =
   | { readonly ok: true; readonly id: string | null; readonly name: string; readonly folder: string }
   | { readonly ok: false; readonly status: 400 | 403 | 404 | 409 | 502 | 503; readonly code: string; readonly message: string };
 
-export interface OpenerOptions {
+interface OpenerOptions {
   readonly folders: AllowedFolders;
   readonly launcher: Launcher | null;
   /** False in --view-only and demo mode. */

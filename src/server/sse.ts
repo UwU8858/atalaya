@@ -9,7 +9,7 @@ import type { ServerResponse } from 'node:http';
 import type { EventType } from '../shared/api.ts';
 import { SSE } from '../shared/constants.ts';
 
-export interface SseEvent {
+interface SseEvent {
   readonly seq: number;
   readonly type: EventType;
   readonly data: unknown;
@@ -21,12 +21,12 @@ interface Client {
   readonly heartbeat: NodeJS.Timeout;
 }
 
-export function formatEvent(epoch: string, seq: number, type: EventType, data: unknown): string {
+function formatEvent(epoch: string, seq: number, type: EventType, data: unknown): string {
   return `id: ${epoch}.${String(seq)}\nevent: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
 }
 
 /** Reads "<epoch>.<seq>" from Last-Event-ID; null when it has another shape. */
-export function parseLastEventId(text: unknown): { epoch: string; seq: number } | null {
+function parseLastEventId(text: unknown): { epoch: string; seq: number } | null {
   if (typeof text !== 'string') return null;
   const match = /^([0-9a-f]{12})\.(\d{1,15})$/.exec(text.trim());
   if (match?.[1] === undefined || match[2] === undefined) return null;

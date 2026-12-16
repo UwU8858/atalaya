@@ -41,7 +41,7 @@ export function resolveInside(root: string, rel: unknown): string | null {
   }
 }
 
-export interface BoundedRead {
+interface BoundedRead {
   readonly bytes: Buffer;
   /** True when the file has more than `maxBytes`: `bytes` holds only the first `maxBytes`. */
   readonly truncated: boolean;
