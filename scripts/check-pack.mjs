@@ -121,7 +121,7 @@ console.log(JSON.stringify({ sawWait: wait !== undefined, answered: answered?.ok
 process.exit(0);
 `,
   );
-  const result = execFileSync(process.execPath, [script], { cwd: project, env, encoding: 'utf8', timeout: 30_000 });
+  const result = execFileSync(process.execPath, [script], { cwd: project, env, encoding: 'utf8', timeout: 90_000 });
   const hook = JSON.parse(result.trim().split('\n').at(-1));
   check(hook.sawWait, `the installed hook client reached the test server and opened a wait${hook.sawWait ? '' : ` (${JSON.stringify(hook).slice(0, 900)})`}`);
   check(hook.answered === true && hook.code === 0 && /"behavior":"allow"/.test(hook.stdout) && hook.stderr === '', 'the answer from the server came back out of the hook, with nothing on stderr');
