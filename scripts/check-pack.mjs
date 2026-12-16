@@ -109,7 +109,7 @@ process.exit(0);
   );
   const result = execFileSync(process.execPath, [script], { cwd: project, env, encoding: 'utf8', timeout: 30_000 });
   const hook = JSON.parse(result.trim().split('\n').at(-1));
-  check(hook.sawWait, 'the installed hook client reached the test server and opened a wait');
+  check(hook.sawWait, `the installed hook client reached the test server and opened a wait${hook.sawWait ? '' : ` (${JSON.stringify(hook).slice(0, 400)})`}`);
   check(hook.answered === true && hook.code === 0 && /"behavior":"allow"/.test(hook.stdout) && hook.stderr === '', 'the answer from the server came back out of the hook, with nothing on stderr');
   check(!existsSync(path.join(installed, 'plugin', 'hooks', 'client.ts')), 'the hook runs from compiled JavaScript (no .ts in the package)');
   check(/\.js"?\s/.test(readFileSync(path.join(installed, 'plugin', 'hooks', 'run.sh'), 'utf8')) || readFileSync(path.join(installed, 'plugin', 'hooks', 'run.sh'), 'utf8').includes('client.js'), 'the guard script knows client.js');
