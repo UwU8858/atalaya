@@ -103,7 +103,8 @@ const wait = server.ctx.waits.list()[0];
 const answered = wait === undefined ? null : server.ctx.waits.answer(wait.id, { decision: 'allow' });
 const code = await Promise.race([new Promise((resolve) => run.on('close', resolve)), new Promise((resolve) => setTimeout(() => { run.kill(); resolve('timeout'); }, 15000))]);
 await server.close();
-console.log(JSON.stringify({ sawWait: wait !== undefined, answered: answered?.ok ?? false, code, stdout, stderr }));
+const fs = await import('node:fs');
+console.log(JSON.stringify({ sawWait: wait !== undefined, answered: answered?.ok ?? false, code, stdout, stderr, rejected: server.ctx.rejections.get('hook'), sock: fs.existsSync(${JSON.stringify(path.join(stateDir, 'run', 'hooks.sock'))}), node: process.version }));
 process.exit(0);
 `,
   );
