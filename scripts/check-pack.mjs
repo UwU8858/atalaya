@@ -20,13 +20,15 @@ const check = (ok, what) => {
 try {
   // 1. Build as `prepack` does, then pack. `npm run` works even when the npm configuration says ignore-scripts (it does
   //    on some machines), where `npm pack` would silently skip prepack and ship a package without dist/.
-  execFileSync('npm', ['run', 'prepack'], { cwd: root, stdio: ['ignore', 'inherit', 'inherit'] });
-  const json = execFileSync('npm', ['pack', '--ignore-scripts', '--json', '--pack-destination', work], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
+  // `npm publish --dry-run` hands its dry-run setting down to this script: a pack made here must be a real one.
+  const realPack = { ...process.env, npm_config_dry_run: 'false' };
+  execFileSync('npm', ['run', 'prepack'], { cwd: root, env: realPack, stdio: ['ignore', 'inherit', 'inherit'] });
+  const json = execFileSync('npm', ['pack', '--ignore-scripts', '--json', '--pack-destination', work], { cwd: root, env: realPack, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
   const [packed] = JSON.parse(json);
   const files = packed.files.map((f) => f.path);
 
   // 2. The list of files: what must be there, and what must not.
-  for (const required of ['package.json', 'LICENSE', 'NOTICE', 'SECURITY.md', 'README.md', 'bin/atalaya.js', 'dist/src/cli.js', 'dist/plugin/hooks/protocol.js', 'plugin/hooks/client.js', 'plugin/hooks/protocol.js', 'plugin/hooks/run.sh', 'plugin/hooks/hooks.json', 'plugin/.claude-plugin/plugin.json', 'web/index.html', 'web/app.js']) {
+  for (const required of ['package.json', 'LICENSE', 'NOTICE', 'SECURITY.md', 'README.md', 'bin/atalaya.js', 'dist/src/cli.js', 'dist/plugin/hooks/protocol.js', 'plugin/hooks/client.js', 'plugin/hooks/protocol.js', 'plugin/hooks/run.sh', 'plugin/hooks/hooks.json', 'plugin/.claude-plugin/plugin.json', 'web/index.html', 'web/app.js', 'web/lib/state.js', 'web/lib/render.js']) {
     check(files.includes(required), `the package has ${required}`);
   }
   const forbidden = files.filter((f) => /^(src|test|scripts|docs|\.github)\//.test(f) || /\.(ts|map|log|key|pem)$/.test(f) && !f.endsWith('.d.ts') || /(^|\/)\.env/.test(f) || /\.test\./.test(f) || f.startsWith('eslint') || f.startsWith('tsconfig'));

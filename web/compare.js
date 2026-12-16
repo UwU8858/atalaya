@@ -159,7 +159,7 @@ export function createCompare(host) {
             el('span', { class: 'muted', text: [t[c.kind], c.source].filter((part) => typeof part === 'string' && part !== '').join(', ') }),
             el('span', { class: `risk risk-${c.risk}`, text: riskText(c.risk) }),
             repRow(c.reputation),
-            c.reputation?.trustReason ? el('span', { class: 'rep-why', text: c.reputation.trustReason }) : null,
+            c.reputation?.trustReason && (c.reputation.trust === 'unknown' || c.reputation.trust === 'stale') ? el('span', { class: 'rep-why', text: c.reputation.trustReason }) : null,
           ),
         ),
       ),

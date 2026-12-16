@@ -33,6 +33,8 @@ What Atalaya does **not** try to resist (see the next section): anything that al
 
 ## The Compare view and the one action that spends money
 
+**The demo never spends.** With `--demo`, `CT_JOURNAL_DIR`, `CT_CLAUDE_BIN` and `--ct-dir` are ignored (`--ct-dir` together with `--demo` is an error): the demo reads only invented data from a private temporary folder, and running its offer only pretends. A test covers it. The reputation of each repository (stars, date, licence, trust) is read from the same untrusted files and checked against limits (stars from 0 to 10 million, real dates, an SPDX-like licence, one of five trust levels); a value that does not fit is dropped.
+
 The Compare view reads the files of the [critical-thinking](https://github.com/UwU8858/critical-thinking-claude) plugin
 (`offers.jsonl`, `progress.json`, `results.json`, the diffs and the pages), by default in `~/.critical-thinking` (or
 `$CT_JOURNAL_DIR`). Those files are **data from a program we do not control**, and the pages are **made by code that Claude
@@ -44,7 +46,7 @@ ran from somebody else's repository**. So:
   that code written by other people will run on this computer. The server runs exactly
   `python3 <ct-dir>/scripts/offer.py run <id> --yes`, with an argument list and no shell, the id checked against
   `^\d{8}-\d{6}-[0-9a-f]{6}$` and against the offers that exist and wait for a yes, **one run at a time** (a second request is
-  a 409), a deadline of 30 minutes after which the whole process group is killed, and the same allow-listed environment as the
+  refused), a deadline of 30 minutes after which the whole process group is killed, and the same allow-listed environment as the
   rest of Atalaya (plus `CT_JOURNAL_DIR`, and `CT_CLAUDE_BIN` only if you set it). `<ct-dir>` is `--ct-dir`, else the plugin Claude
   Code installed; if there is none, nothing runs and the card explains how to install it. With `--view-only` it is off.
   `POST /api/compare/<id>/dismiss` runs `offer.py dismiss <id>` (it writes one line to the plugin's log, no money).
@@ -119,7 +121,7 @@ Atalaya works with Claude Code 2.1.347 (the version it was tried with). These ar
 change in any release; Atalaya reads them tolerantly and fails open (your terminals keep working as if it were not there):
 
 - the values of `claude agents --json --all` (the command is documented, its exact output is not);
-- the session registry (`~/.claude/sessions/<pid>.json`) and the transcript layout under `~/.claude/projects/`;
+- the session files (`~/.claude/sessions/<pid>.json`) and the transcript layout under `~/.claude/projects/`;
 - the `PermissionRequest` hook: the environment it gets (`CLAUDE_CODE_SESSION_ID`, `CLAUDE_PID`, `CLAUDE_CODE_ENTRYPOINT`),
   that it runs through `/bin/sh -c`, the answers it accepts (`allow` with `updatedInput`, `deny` with a message), and that
   Claude Code does **not** stop the hook when you answer in the terminal first;

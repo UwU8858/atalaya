@@ -1,0 +1,25 @@
+name: Bug
+description: Something does not work
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Does it also happen with `atalaya --demo`?
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: "Output of `atalaya --version`, `node --version`, `claude --version`, and your system (macOS, Linux, WSL)"
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: Please do not paste real data (paths with your name, session ids, keys). Security problems go to private vulnerability reporting, not here.

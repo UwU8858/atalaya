@@ -1,0 +1,14 @@
+{
+  "name": "atalaya",
+  "description": "The hooks that let the Atalaya dashboard answer the permission, question and plan prompts of your Claude Code terminals.",
+  "owner": { "name": "Santiago Guardado Cabral" },
+  "plugins": [
+    {
+      "name": "atalaya",
+      "source": "./plugin",
+      "description": "Five small hooks. They do nothing when Atalaya is not running; with it, you can answer a terminal from the dashboard.",
+      "category": "productivity",
+      "keywords": ["dashboard", "terminals", "hooks", "local"]
+    }
+  ]
+}

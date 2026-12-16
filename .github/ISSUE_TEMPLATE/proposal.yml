@@ -1,0 +1,15 @@
+name: Proposal
+description: An idea to make Atalaya better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would it solve?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you change?
+      description: Atalaya stays small and local on purpose. Say what you would leave out too.

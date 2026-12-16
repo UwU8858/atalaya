@@ -71,7 +71,7 @@ describe('the Compare view and the reputation', () => {
       assert.match(text, /clean-ui[\s\S]*Emerging/);
       assert.match(text, /Only repositories rated Emerging or better are offered\./);
       assert.match(text, /tiny-pricing: Unknown, ★ 3 \(below Emerging\)/);
-      assert.match(text, /1234 stars|1\.2k stars|pushed 2 weeks ago/);
+      assert.doesNotMatch(text, /1\.2k stars/, "the facts are not said twice");
       await page.click('[data-k="confirm-cancel"]');
       await page.waitForSelector('#compare-dialog:not([open])', { state: 'attached' });
       // 3. The head of each column of a finished comparison.
