@@ -10,7 +10,8 @@ before(async () => {
   browser = await launch();
 });
 after(async () => {
-  await browser.close();
+  // When the browser could not start there is nothing to close (and the real reason is the one to show).
+  await (browser as Browser | undefined)?.close();
 });
 
 describe('the Compare columns', () => {

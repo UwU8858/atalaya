@@ -10,7 +10,8 @@ before(async () => {
   browser = await launch();
 });
 after(async () => {
-  await browser.close();
+  // When the browser could not start there is nothing to close (and the real reason is the one to show).
+  await (browser as Browser | undefined)?.close();
 });
 
 async function withLive(options: Parameters<typeof open>[2], body: (o: Opened, demo: Demo) => Promise<void>): Promise<void> {
