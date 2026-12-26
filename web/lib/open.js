@@ -1,6 +1,6 @@
 // @ts-check
 import { T, ui } from './state.js';
-import { $, el, say } from './dom.js';
+import { $, el, errorText, say } from './dom.js';
 import { get, send } from './api.js';
 
 export const dialog = $('open-dialog');
@@ -70,5 +70,5 @@ openForm.addEventListener('submit', async (event) => {
   }
   const error = $('open-error');
   error.hidden = false;
-  error.textContent = result.status === 0 ? t.openFailed : (result.body.message ?? t.openFailed);
+  error.textContent = errorText(result, t.openFailed);
 });

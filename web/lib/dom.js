@@ -1,4 +1,5 @@
 // @ts-check
+import { refusalText } from './errors.js';
 import { terminals, T, ui } from './state.js';
 
 /**
@@ -63,20 +64,41 @@ export function terminalName(id) {
 }
 
 let noticeTimer = 0;
+/**
+ * A short message at the bottom of the page. The place that announces it (#notice) is always on the page and only its
+ * text changes, which is what screen readers need to read it out; the box around it shows only while there is text, and
+ * has a button to close it (it sits over the page, and on a phone it can cover a button).
+ */
 export function say(text) {
-  const box = $('notice');
-  box.textContent = text;
-  box.hidden = text === '';
+  $('notice').textContent = text;
+  $('notice-box').dataset.empty = text === '' ? 'yes' : 'no';
+  $('notice-close').hidden = text === '';
   clearTimeout(noticeTimer);
   if (text !== '') noticeTimer = setTimeout(() => say(''), 6000);
 }
 
-/** Keeps keyboard focus on "the same" control across a re-render (elements carry a data-k key). */
+/** What to tell the person when the server said no, in the language of the page. `extra` holds the codes a view words in its own way. */
+export function errorText(result, fallback, extra = {}) {
+  return refusalText(ui.lang, { ...T().errors, ...extra }, result, fallback);
+}
+
+/**
+ * Keeps keyboard focus on "the same" control across a re-render (elements carry a data-k key). When that control is gone
+ * (the question was answered, the card was dismissed), focus goes to the control its area names in `data-back`, so a
+ * keyboard or screen-reader user is never dropped at the top of the page.
+ */
 export function keepingFocus(fn) {
   const active = document.activeElement;
   const key = active instanceof HTMLElement ? active.dataset.k : undefined;
+  const back = active instanceof HTMLElement ? /** @type {HTMLElement | null} */ (active.closest('[data-back]'))?.dataset.back : undefined;
   fn();
-  if (key === undefined || document.activeElement === active) return;
-  const again = document.querySelector(`[data-k="${CSS.escape(key)}"]`);
-  if (again instanceof HTMLElement) again.focus({ preventScroll: true });
+  if (document.activeElement === active && active?.isConnected) return;
+  for (const wanted of [key, back]) {
+    if (wanted === undefined) continue;
+    const again = document.querySelector(`[data-k="${CSS.escape(wanted)}"]`);
+    if (again instanceof HTMLElement && !(/** @type {any} */ (again).disabled) && again.getClientRects().length > 0) {
+      again.focus({ preventScroll: true });
+      return;
+    }
+  }
 }
