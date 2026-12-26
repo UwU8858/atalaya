@@ -10,6 +10,7 @@
 import path from 'node:path';
 import type { TerminalEvent, TerminalView } from '../shared/api.ts';
 import type { TerminalState } from '../shared/state.ts';
+import { sanitize } from '../util/sanitize.ts';
 import type { Agent, AgentsReading } from './agents.ts';
 import { classify, type ClassifiableEntry } from './classifier.ts';
 import type { GitInfo } from './git-info.ts';
@@ -23,6 +24,9 @@ export interface TranscriptFacts {
   /** A hook said the permission being asked is a plan approval (the hooks arrive in a later stage). */
   planPending?(sid: string): boolean;
 }
+
+/** Longest name, project or branch shown. */
+const LABEL_MAX = 200;
 
 interface TerminalsOptions {
   readonly now: () => number;
@@ -200,9 +204,11 @@ export class Terminals {
     const cwdName = rec.cwd === null ? null : path.basename(rec.cwd);
     return {
       id: rec.sid,
-      name: rec.name ?? cwdName ?? rec.sid.slice(0, 8),
-      project: git.project ?? cwdName ?? '',
-      branch: git.branch,
+      // A name, a folder and a branch are text other programs chose (a cloned repository names its own branch): cleaned
+      // like everything else that reaches the screen.
+      name: sanitize(rec.name, LABEL_MAX, true) ?? sanitize(cwdName, LABEL_MAX, true) ?? rec.sid.slice(0, 8),
+      project: sanitize(git.project, LABEL_MAX, true) ?? sanitize(cwdName, LABEL_MAX, true) ?? '',
+      branch: sanitize(git.branch, LABEL_MAX, true),
       state: rec.state,
       sinceMs: rec.since,
       lastLine: this.#o.facts.terminalLine(rec.sid, rec.state),

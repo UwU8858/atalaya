@@ -174,3 +174,23 @@ describe('what the lookout asks of the list', () => {
     assert.equal(terminals.hasWaiting(), true);
   });
 });
+
+describe('name, project and branch are text other programs chose', () => {
+  it('they reach the page cleaned: no characters that reorder or hide text, no secrets, one line', () => {
+    const RLO = '\u202e';
+    const sneaky = new Terminals({
+      now: () => now,
+      onChange: () => undefined,
+      // A cloned repository names its own branch: this one tries to show "main" followed by a reversed file name.
+      gitInfo: () => ({ project: `shop\u200b\u{e0041}`, branch: `main${RLO}fdp.exe`, isolatedWorktree: false }),
+      facts: { hasLiveWork: () => false, terminalLine: () => null },
+    });
+    const reading = readAgents(JSON.stringify([entry(1, { status: 'idle', name: `deploy${RLO}\n token=${'ab12'.repeat(3)}` })]));
+    assert.ok(reading);
+    sneaky.applyQuery(reading, new Map(), now);
+    const [view] = sneaky.list();
+    assert.equal(view?.name, 'deploy token=[hidden]');
+    assert.equal(view.project, 'shop');
+    assert.equal(view.branch, 'mainfdp.exe');
+  });
+});
