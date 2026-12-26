@@ -89,6 +89,13 @@ describe('resolving a folder to open in', () => {
     assert.ok(result.ok && result.cwd === path.join(allowed, 'sub', 'ok'));
   });
 
+  it('a folder whose NAME starts with two dots is a folder like any other, not a way out', () => {
+    mkdirSync(path.join(allowed, '..x', '...deep'), { recursive: true });
+    const hit = folders.resolve(id, '..x');
+    assert.equal(hit.ok && hit.cwd, path.join(allowed, '..x'));
+    const deep = folders.resolve(id, '..x/...deep');
+    assert.equal(deep.ok && deep.cwd, path.join(allowed, '..x', '...deep'));
+  });
   it('rejects ".." in every shape', () => {
     for (const sub of ['..', '../outside', 'sub/..', 'sub/../..', 'sub/../../outside', 'sub/ok/../../..', '../allowed', '..%2foutside', '....//', '.', './sub', 'sub/./ok', 'sub//ok', 'sub/', '/sub']) {
       const code = refused(sub);

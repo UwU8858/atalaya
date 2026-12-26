@@ -14,6 +14,21 @@ after(() => {
 });
 
 describe('LineReader', () => {
+  it('a short line right after one that was too long is kept, even when it does not fit in the same read', () => {
+    // 142 bytes (too long for reads of 100), then 123 (too long as well), then 33: the last one used to be dropped because
+    // it started in the middle of a read and was taken for another line that was too long.
+    const file = path.join(dir, 'after-long.jsonl');
+    writeFileSync(file, `${'A'.repeat(141)}\n${'B'.repeat(122)}\n${'C'.repeat(32)}\nlast\n`);
+    const reader = new LineReader(file, { chunkBytes: 100 });
+    const got: string[] = [];
+    for (let guard = 0; guard < 50; guard++) {
+      const batch = reader.read();
+      got.push(...batch.lines);
+      if (!batch.more) break;
+    }
+    assert.deepEqual(got, ['C'.repeat(32), 'last']);
+  });
+
   it('returns only the new complete lines and keeps a half written one for later', () => {
     const file = path.join(dir, 'a.jsonl');
     writeFileSync(file, 'one\ntwo\nthr');

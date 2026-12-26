@@ -91,6 +91,12 @@ export class LineReader {
       }
       const last = view.lastIndexOf(0x0a);
       if (last < 0) {
+        // The line that was being skipped just ended and the next one is not whole in this chunk. That says nothing about
+        // its length (it started in the middle of the chunk): read it again from its own start.
+        if (consumedExtra > 0) {
+          this.#offset += consumedExtra;
+          return { lines: [], restarted, more: stat.size > this.#offset };
+        }
         // No complete line yet. If the chunk is full the line is too long to keep: skip it.
         if (filled === length && length === this.#chunkBytes) {
           this.#offset += consumedExtra + view.length;

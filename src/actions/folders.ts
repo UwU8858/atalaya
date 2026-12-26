@@ -36,7 +36,9 @@ export function folderId(realPath: string): string {
 /** Is `target` inside `base` (or is it `base`)? Both must be real paths. */
 function isInside(target: string, base: string): boolean {
   const relative = path.relative(base, target);
-  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+  // ".." alone or "../x" leaves the folder; a folder whose NAME starts with two dots ("..x") does not.
+  const leaves = relative === '..' || relative.startsWith(`..${path.sep}`);
+  return relative === '' || (!leaves && !path.isAbsolute(relative));
 }
 
 function realDirectory(folder: string): string | null {
