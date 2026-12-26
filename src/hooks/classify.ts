@@ -3,11 +3,14 @@
 // removed) and cut: none of it is stored.
 import { questionsOf, type PermissionInput } from '../../plugin/hooks/protocol.ts';
 import { sanitize, sanitizeChecked, type Sanitized } from '../util/sanitize.ts';
-import type { WaitKind, WaitQuestion } from '../shared/waits.ts';
+import { OPTIONS_SHOWN, type WaitKind, type WaitQuestion } from '../shared/waits.ts';
 
 const SUMMARY_MAX = 200;
 export const DETAIL_MAX = 2_000;
-const TOOL_MAX = 60;
+/** A plan is read, not run: much more of it is shown than of a command. Real plans are often several pages. */
+export const PLAN_MAX = 30_000;
+/** The longest tool name the hook accepts (see readPermissionInput), so a name is never cut here. */
+const TOOL_MAX = 200;
 const LABEL_MAX = 200;
 
 export interface Classification {
@@ -19,9 +22,12 @@ export interface Classification {
   readonly questions: readonly WaitQuestion[] | null;
   /**
    * Is what the page shows the WHOLE of what would be approved? False when something was masked as a secret, cut
-   * to fit or is missing. Then "Allow" is not offered (only "Deny"): the person answers in the terminal.
+   * to fit or is missing. Then "Allow" is not offered (only "Deny"): the person answers in the terminal. A plan that
+   * was cut cannot be approved here either (asking for changes still works).
    */
   readonly complete: boolean;
+  /** Something of what is shown was hidden as a possible secret, or invisible characters were taken out of it. */
+  readonly masked: boolean;
 }
 
 function text(value: unknown): string | null {
@@ -37,8 +43,6 @@ function approvable(shown: Sanitized): boolean {
   return shown.text !== null && !shown.altered;
 }
 
-/** More lines than this: the detail starts with a notice that it has to be scrolled. */
-const LONG_LINES = 40;
 /** More lines than this: a box with a scroll bar can hide the end, so the request is incomplete (deny only). */
 const MAX_LINES = 200;
 
@@ -55,18 +59,18 @@ function extraFields(entry: Record<string, unknown>, shown: readonly string[]): 
 interface Detail {
   readonly text: string | null;
   readonly complete: boolean;
+  readonly masked: boolean;
 }
 
 /**
- * Sanitizes what will be shown for approval, adding the fields the page does not otherwise show. Long text starts
- * with a notice; text so long that its end could hide behind a scroll bar is not complete.
+ * Sanitizes what will be shown for approval, adding the fields the page does not otherwise show. Text with too many
+ * lines is not complete. (The page itself keeps "Allow" off until the end of a long request was scrolled into view.)
  */
 function detailOf(main: string | null, entry: Record<string, unknown>, shownFields: readonly string[]): Detail {
   const raw = [...(main === null ? [] : [main]), ...extraFields(entry, shownFields)].join('\n\n');
   const shown = sanitizeChecked(raw, DETAIL_MAX);
   const lines = raw.split('\n').length;
-  const text = shown.text !== null && lines > LONG_LINES ? `Long request: ${String(lines)} lines. Scroll to read all of them.\n\n${shown.text}` : shown.text;
-  return { text, complete: approvable(shown) && lines <= MAX_LINES };
+  return { text: shown.text, complete: approvable(shown) && lines <= MAX_LINES, masked: shown.altered && !shown.cut };
 }
 
 function firstLine(planText: string): string {
@@ -81,13 +85,22 @@ function sanitizedQuestions(raw: NonNullable<ReturnType<typeof questionsOf>>): W
   return raw.map((q) => ({
     question: sanitize(q.question, 500) ?? '',
     header: sanitize(q.header, LABEL_MAX, true),
-    options: q.options.slice(0, 12).map((o) => ({ label: sanitize(o.label, LABEL_MAX, true) ?? '', description: sanitize(o.description, 400, true) })),
+    options: q.options.slice(0, OPTIONS_SHOWN).map((o) => ({ label: sanitize(o.label, LABEL_MAX, true) ?? '', description: sanitize(o.description, 400, true) })),
     multiSelect: q.multiSelect,
   }));
 }
 
+/** `mcp__server__action` -> the server and the action (which may itself contain `__`). */
+function connectorParts(toolName: string): { readonly server: string; readonly action: string } {
+  const [, server = '', ...rest] = toolName.split('__');
+  return { server, action: rest.join('__') };
+}
+
 export function classifyRequest(input: PermissionInput): Classification {
-  const tool = line(input.toolName, TOOL_MAX) || 'unknown';
+  const toolShown = sanitizeChecked(input.toolName, TOOL_MAX, true);
+  const tool = toolShown.text ?? 'unknown';
+  // The name says WHAT would be allowed (for a connector, which action): it must be shown exactly as it is.
+  const toolWhole = !toolShown.altered && toolShown.text === input.toolName;
   const entry = input.toolInput;
   if (input.toolName === 'AskUserQuestion') {
     const raw = questionsOf(entry);
@@ -102,26 +115,30 @@ export function classifyRequest(input: PermissionInput): Classification {
         detail: null,
         questions,
         complete: true,
+        masked: false,
       };
     }
   }
   if (input.toolName === 'ExitPlanMode') {
     const plan = text(entry.plan) ?? '';
+    const shown = sanitizeChecked(plan, PLAN_MAX);
     return {
       kind: 'plan',
       tool,
       title: 'Proposes a plan',
       summary: line(firstLine(plan) || 'Plan without a title'),
-      detail: sanitize(plan, DETAIL_MAX),
+      detail: shown.text,
       questions: null,
-      // A plan is not run by approving it: every tool it later uses asks on its own.
-      complete: true,
+      // A plan is not run by approving it: every tool it later uses asks on its own. But nobody should approve a plan
+      // whose end the page could not show: then only "ask for changes" is offered, and approving happens in the terminal.
+      complete: !shown.cut,
+      masked: shown.altered && !shown.cut,
     };
   }
   switch (input.toolName) {
     case 'Bash': {
       const shown = detailOf(text(entry.command), entry, ['command']);
-      return { kind: 'permission', tool, title: 'Wants to run a command', summary: line(entry.command), detail: shown.text, questions: null, complete: shown.text !== null && shown.complete };
+      return { kind: 'permission', tool, title: 'Wants to run a command', summary: line(entry.command), detail: shown.text, questions: null, complete: shown.text !== null && shown.complete, masked: shown.masked };
     }
     case 'Edit':
     case 'Write':
@@ -137,6 +154,7 @@ export function classifyRequest(input: PermissionInput): Classification {
         detail: shown.text,
         questions: null,
         complete: file !== '' && shown.complete && (body !== null || input.toolName === 'NotebookEdit'),
+        masked: shown.masked,
       };
     }
     case 'MultiEdit': {
@@ -154,25 +172,27 @@ export function classifyRequest(input: PermissionInput): Classification {
         detail: shown.text,
         questions: null,
         complete: file !== '' && readable && shown.complete,
+        masked: shown.masked,
       };
     }
     case 'WebFetch': {
       const shown = detailOf(text(entry.url), entry, ['url']);
-      return { kind: 'permission', tool, title: 'Wants to open a web page', summary: line(entry.url), detail: shown.text, questions: null, complete: shown.text !== null && shown.complete };
+      return { kind: 'permission', tool, title: 'Wants to open a web page', summary: line(entry.url), detail: shown.text, questions: null, complete: shown.text !== null && shown.complete, masked: shown.masked };
     }
     case 'WebSearch': {
       const shown = detailOf(text(entry.query), entry, ['query']);
-      return { kind: 'permission', tool, title: 'Wants to search the web', summary: line(entry.query), detail: shown.text, questions: null, complete: shown.text !== null && shown.complete };
+      return { kind: 'permission', tool, title: 'Wants to search the web', summary: line(entry.query), detail: shown.text, questions: null, complete: shown.text !== null && shown.complete, masked: shown.masked };
     }
     default: {
+      const connector = connectorParts(input.toolName);
       const title = input.toolName.startsWith('mcp__')
-        ? `Wants to use a connector (${line(input.toolName.split('__')[1] ?? 'unknown', 40)})`
+        ? `Wants to run ${line(connector.action) || 'something'} on the connector ${line(connector.server) || 'unknown'}`
         : input.toolName === 'Agent' || input.toolName === 'Task'
           ? 'Wants to start a subagent'
           : `Wants to use ${tool}`;
       const json = JSON.stringify(entry, null, 2);
       const shown = detailOf(json, {}, []);
-      return { kind: 'permission', tool, title, summary: line(json.replace(/\s+/g, ' ')), detail: shown.text, questions: null, complete: shown.text !== null && shown.complete };
+      return { kind: 'permission', tool, title, summary: line(json.replace(/\s+/g, ' ')), detail: shown.text, questions: null, complete: toolWhole && shown.text !== null && shown.complete, masked: shown.masked || !toolWhole };
     }
   }
 }

@@ -145,6 +145,7 @@ function demoWait(id: string, state: TerminalState, sinceMs: number): WaitView |
       questions: null,
       accepts: ACCEPTS.permission,
       partial: false,
+      masked: false,
       sinceMs,
       untilMs: until,
     };
@@ -171,6 +172,7 @@ function demoWait(id: string, state: TerminalState, sinceMs: number): WaitView |
       ],
       accepts: ACCEPTS.question,
       partial: false,
+      masked: false,
       sinceMs,
       untilMs: until,
     };
@@ -187,6 +189,7 @@ function demoWait(id: string, state: TerminalState, sinceMs: number): WaitView |
       questions: null,
       accepts: ACCEPTS.plan,
       partial: false,
+      masked: false,
       sinceMs,
       untilMs: until,
     };

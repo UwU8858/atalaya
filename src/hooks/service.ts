@@ -15,6 +15,7 @@ import type { IncomingHttpHeaders, ServerResponse } from 'node:http';
 import {
   cleanMessage,
   filterHeader,
+  MULTISELECT_SEPARATOR,
   HOOK_HEADERS,
   isHookEvent,
   MESSAGE_MAX_CHARS,
@@ -27,7 +28,7 @@ import {
 import type { EventType } from '../shared/api.ts';
 import { HOOK_WAITS } from '../shared/constants.ts';
 import { WAITING_FOR_YOU, type TerminalState } from '../shared/state.ts';
-import { ACCEPTS, type AnswerBody, type WaitClosedEvent, type WaitOutcome, type WaitView } from '../shared/waits.ts';
+import { ACCEPTS, OPTIONS_SHOWN, type AnswerBody, type WaitClosedEvent, type WaitOutcome, type WaitView } from '../shared/waits.ts';
 import { classifyRequest } from './classify.ts';
 import { PendingWaits, type LiveWait } from './pending-waits.ts';
 
@@ -63,6 +64,38 @@ const MAX_DEADLINE_MS = HOOK_WAITS.hookTimeoutS * 1000;
 
 function fail(status: 400 | 403 | 404 | 409, code: string, message: string): AnswerResult {
   return { ok: false, status, code, message };
+}
+
+/**
+ * Turns what the page picked (positions and free text) into the answers Claude Code expects: the terminal's OWN question
+ * as the key and its OWN option labels as the value. Returns a sentence when the picks do not fit the questions.
+ */
+export function answersFromPicks(questions: NonNullable<ReturnType<typeof questionsOf>>, picks: unknown): Record<string, string> | string {
+  if (!Array.isArray(picks) || picks.length !== questions.length) return 'there must be one answer per question';
+  // No prototype: a question may be called "__proto__" or "constructor" and is still just a key.
+  const answers = Object.create(null) as Record<string, string>;
+  for (const [index, question] of questions.entries()) {
+    const pick: unknown = picks[index];
+    if (typeof pick !== 'object' || pick === null || Array.isArray(pick)) return 'an answer is not an object';
+    const { text, options } = pick as { text?: unknown; options?: unknown };
+    if (text !== undefined && typeof text !== 'string') return 'an answer is not text';
+    if (typeof text === 'string' && text.trim() !== '') {
+      answers[question.question] = text.trim();
+      continue;
+    }
+    const chosen: unknown[] = Array.isArray(options) ? (options as unknown[]) : [];
+    if (chosen.length === 0) return 'a question is missing its answer';
+    const shown = Math.min(question.options.length, OPTIONS_SHOWN);
+    const labels: string[] = [];
+    for (const position of [...new Set(chosen)].sort((a, b) => Number(a) - Number(b))) {
+      const label = typeof position === 'number' && Number.isInteger(position) && position >= 0 && position < shown ? question.options[position]?.label : undefined;
+      if (label === undefined) return 'an option does not exist';
+      labels.push(label);
+    }
+    if (!question.multiSelect && labels.length !== 1) return 'that question takes one option only';
+    answers[question.question] = labels.join(MULTISELECT_SEPARATOR);
+  }
+  return answers;
 }
 
 export class WaitService {
@@ -136,8 +169,10 @@ export class WaitService {
       summary: c.summary,
       detail: c.detail,
       questions: c.questions,
-      accepts: c.complete ? ACCEPTS[c.kind] : ACCEPTS[c.kind].filter((d) => d === 'deny'),
+      // Incomplete: a permission can only be denied, a plan can only be sent back with changes.
+      accepts: c.complete ? ACCEPTS[c.kind] : ACCEPTS[c.kind].filter((d) => d === 'deny' || d === 'change_plan'),
       partial: !c.complete,
+      masked: c.masked,
       sinceMs: now,
       untilMs,
     };
@@ -166,9 +201,13 @@ export class WaitService {
     const { session_id: sessionId, event } = payload as { session_id?: unknown; event?: unknown };
     if (typeof sessionId !== 'string' || !isHookEvent(event)) return;
     this.#o.poke(sessionId, false);
-    // A new prompt, a finished turn or a closed session: whatever was asked is not being asked any more.
+    // A new prompt, a finished turn or a closed session: whatever the terminal itself asked is not being asked any more.
+    // What one of its subagents asked still is (a subagent in the background outlives the turn), until the session ends:
+    // such a wait closes when it is answered, when its hook goes away or when the terminal stops waiting.
     if (event === 'user-prompt-submit' || event === 'stop' || event === 'session-end') {
-      for (const r of this.#ofSession(sessionId)) this.#end(r.view.id, 'ended', true);
+      for (const r of this.#ofSession(sessionId)) {
+        if (event === 'session-end' || r.input.agentId === null) this.#end(r.view.id, 'ended', true);
+      }
     }
   }
 
@@ -223,9 +262,12 @@ export class WaitService {
       case 'answer': {
         const questions = questionsOf(input.toolInput);
         if (questions === null) return fail(400, 'wrong_answer', 'This question cannot be answered from here.');
-        const problem = problemWithAnswers(questions, body.answers);
-        if (problem !== null) return fail(400, 'invalid_answers', `The answers are not valid: ${problem}.`);
-        return { v: 1, decision: 'answer', answers: { ...body.answers } };
+        if (body.picks !== undefined && body.answers !== undefined) return fail(400, 'invalid_answers', 'The answers are not valid: send picks or answers, not both.');
+        const answers = body.picks === undefined ? body.answers : answersFromPicks(questions, body.picks);
+        if (typeof answers === 'string') return fail(400, 'invalid_answers', `The answers are not valid: ${answers}.`);
+        const problem = problemWithAnswers(questions, answers);
+        if (problem !== null) return fail(400, problem === 'two questions have the same text' ? 'wrong_answer' : 'invalid_answers', `The answers are not valid: ${problem}.`);
+        return { v: 1, decision: 'answer', answers: { ...answers } };
       }
       default:
         return fail(400, 'wrong_answer', 'Unknown answer.');

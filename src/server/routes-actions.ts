@@ -4,7 +4,7 @@
 // service and the opener check every value again.
 import type { FastifyInstance } from 'fastify';
 import type { AnswerBody } from '../shared/waits.ts';
-import { ANSWER_DECISIONS, ANSWER_TEXT_MAX } from '../shared/waits.ts';
+import { ANSWER_DECISIONS, ANSWER_TEXT_MAX, OPTIONS_SHOWN } from '../shared/waits.ts';
 import type { Context } from './context.ts';
 import { DEMO_FOLDERS } from './demo.ts';
 import { sendError } from './replies.ts';
@@ -39,6 +39,18 @@ export function registerActionRoutes(app: FastifyInstance, ctx: Context): void {
             decision: { enum: [...ANSWER_DECISIONS] },
             message: { type: 'string', maxLength: ANSWER_TEXT_MAX },
             answers: { type: 'object', maxProperties: 20, additionalProperties: { type: 'string', maxLength: ANSWER_TEXT_MAX } },
+            picks: {
+              type: 'array',
+              maxItems: 20,
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                properties: {
+                  options: { type: 'array', maxItems: OPTIONS_SHOWN, items: { type: 'integer', minimum: 0, maximum: OPTIONS_SHOWN - 1 } },
+                  text: { type: 'string', maxLength: ANSWER_TEXT_MAX },
+                },
+              },
+            },
           },
         },
       },
