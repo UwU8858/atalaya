@@ -147,9 +147,14 @@ export function createColumns(host, S, L, act) {
       if (!strip.isConnected) return; // measured once it is on the page (see renderView)
       const i = at();
       S.colScroll = strip.scrollLeft;
-      status.textContent = t.colOf(i + 1, cols.length);
+      const words = t.colOf(i + 1, cols.length);
+      if (status.textContent !== words) status.textContent = words;
+      // A button that turns off under the keyboard would drop the focus: it moves to the other arrow.
+      const focused = document.activeElement;
       prev.disabled = i === 0;
       next.disabled = i === cols.length - 1;
+      if (focused === prev && prev.disabled) next.focus({ preventScroll: true });
+      else if (focused === next && next.disabled) prev.focus({ preventScroll: true });
       dots.forEach((d, k) => d.classList.toggle('on', k === i));
     };
     const go = (step) => {
@@ -199,6 +204,9 @@ export function createColumns(host, S, L, act) {
   function stepTry(delta) {
     S.attempt += delta;
     host.render();
+    // At the first or last try the arrow just used turns off: the keyboard moves to the other one.
+    const used = /** @type {HTMLButtonElement | null} */ (document.querySelector(`[data-k="${delta > 0 ? 'try-next' : 'try-prev'}"]`));
+    if (used?.disabled) /** @type {HTMLElement | null} */ (document.querySelector(`[data-k="${delta > 0 ? 'try-prev' : 'try-next'}"]`))?.focus({ preventScroll: true });
   }
 
   return { columns };

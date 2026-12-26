@@ -10,7 +10,8 @@ before(async () => {
   browser = await launch();
 });
 after(async () => {
-  await browser.close();
+  // When the browser could not start there is nothing to close (and the real reason is the one to show).
+  await (browser as Browser | undefined)?.close();
 });
 
 const PENDING = '20261215-101500-a1b2c3';
@@ -50,7 +51,7 @@ describe('the demo page', () => {
   it('answering in the demo says nothing was sent and marks the card', () =>
     withDemo({}, async ({ page }) => {
       await page.click('[data-k="allow-de00000000000001"]');
-      await page.waitForSelector('#notice:not([hidden])');
+      await page.waitForSelector('#notice-box[data-empty="no"]');
       assert.match(await page.locator('#notice').innerText(), /Demo: nothing was sent/);
       assert.match(await page.locator('.sent').first().innerText(), /Demo: nothing was sent/);
     }));
@@ -116,8 +117,12 @@ describe('the Compare view and the reputation', () => {
   it('the trust label is a word, readable to a screen reader, and the colours are distinct', () =>
     withDemo({}, async ({ page }) => {
       await openOffer(page, PENDING);
-      const label = await page.locator('[data-k^="rep-20261215-101500-a1b2c3-landing-kit"]').getAttribute('aria-label');
+      const rep = page.locator('[data-k^="rep-20261215-101500-a1b2c3-landing-kit"]');
+      const label = await rep.getAttribute('aria-label');
       assert.match(label ?? '', /^Reputation: ★ 1\.2k · updated 2 weeks ago · MIT · Established/);
+      // A name is only allowed on something with a role; and what the eye gets from the tooltip (why, which repository) is in the name.
+      assert.equal(await rep.getAttribute('role'), 'img');
+      assert.match(label ?? '', /example-labs\/landing-kit/);
       const colorsOf = (): Promise<string[]> => page.$$eval('.trust', (nodes) => nodes.map((n) => `${n.textContent}=${getComputedStyle(n).color}`));
       const onTheOffer = await colorsOf();
       await page.selectOption('[data-k="cmp-pick"]', QUICK_DONE);

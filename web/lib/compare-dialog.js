@@ -49,14 +49,20 @@ export function createDialogs(host, S, L, act) {
       el('p', { class: 'warn', role: 'note', text: t.confirmWarn }),
     );
     const run = el('button', { type: 'submit', class: 'btn prim', k: 'confirm-run', text: offer.estimateUsd === null ? t.confirmRunNoCost : t.confirmRun(offer.estimateUsd) });
-    form.append(el('div', { class: 'dialog-actions' }, host.button(t.cancel, () => dialog.close(), { k: 'confirm-cancel' }), run));
+    // Why a run was refused is said INSIDE the dialog: the rest of the page is out of reach (and out of a screen reader's
+    // view) while a dialog is open, so a message under it would be a failure nobody hears about.
+    const problem = el('p', { class: 'form-error', role: 'alert', k: 'confirm-error', hidden: true });
+    form.append(el('div', { class: 'dialog-foot' }, problem, el('div', { class: 'dialog-actions' }, host.button(t.cancel, () => dialog.close(), { k: 'confirm-cancel' }), run)));
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       run.disabled = true;
+      problem.hidden = true;
+      problem.textContent = '';
       const result = await host.send(`/api/compare/${offer.id}/run`, { confirm: true });
       run.disabled = false;
       if (!result.ok) {
-        host.say(result.status === 0 ? t.sendFailed : (result.body.message ?? t.sendFailed));
+        problem.textContent = host.errorText(result, t.sendFailed, t.errors);
+        problem.hidden = false;
         return;
       }
       dialog.close();
@@ -66,8 +72,10 @@ export function createDialogs(host, S, L, act) {
     dialog.replaceChildren(form);
     dialog.setAttribute('aria-labelledby', 'compare-title');
     dialog.showModal();
-    // The safe choice has the focus: Enter does not spend money by accident.
-    $('compare-dialog').querySelector('[data-k="confirm-cancel"]')?.focus();
+    // The safe choice has the focus: Enter does not spend money by accident. The dialog still opens at its top (the title
+    // and the cost), not scrolled down to that button: on a small screen it is taller than the window.
+    $('compare-dialog').querySelector('[data-k="confirm-cancel"]')?.focus({ preventScroll: true });
+    dialog.scrollTop = 0;
   }
 
   function adoptSheet(arm, result) {

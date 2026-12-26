@@ -18,9 +18,13 @@ export function createList(host, S, L, act) {
     const line = reputationLine(rep, now, host.lang(), w);
     const facts = line.split(' · ').slice(0, -1).join(' · ');
     const hint = [rep.trustReason, rep.repo, rep.ownerType === null ? null : w.owner[rep.ownerType]].filter((x) => typeof x === 'string' && x !== '').join(' · ');
+    // One thing with one name for a screen reader (role "img": ARIA allows a name there, not on a bare span, and the
+    // pieces inside are not read again). The name carries the reason for the level and the repository too, which for the
+    // eye are a tooltip: a screen reader or a keyboard has no pointer to get a tooltip with.
+    const name = `${w.label}: ${line}${rep.installed ? `, ${w.installed}` : ''}${hint === '' ? '' : `. ${hint}`}`;
     return el(
       'span',
-      { class: 'rep', 'aria-label': `${w.label}: ${line}${rep.installed ? `, ${w.installed}` : ''}`, title: hint === '' ? false : hint, ...extra },
+      { class: 'rep', role: 'img', 'aria-label': name, title: hint === '' ? false : hint, ...extra },
       el('span', { class: `trust trust-${rep.trust}`, text: w.trust[rep.trust] }),
       rep.installed ? el('span', { class: 'trust trust-installed', text: w.installed }) : null,
       el('span', { class: 'rep-facts', text: facts }),
@@ -43,7 +47,8 @@ export function createList(host, S, L, act) {
 
   function offerCard(offer) {
     const t = L();
-    const item = el('li', { class: 'card offer' });
+    // When this card goes away (dismissed, or run), keyboard focus goes to the "back" button of the view.
+    const item = el('li', { class: 'card offer', 'data-back': 'cmp-back' });
     const head = el('div', { class: 'row1' }, el('span', { class: 'name', text: offerLabel(offer, host.lang(), t) }), el('span', { class: 'proj', text: offer.project }));
     item.append(head);
     if (offer.status === 'running') {
@@ -91,7 +96,7 @@ export function createList(host, S, L, act) {
 
   async function dismiss(offer) {
     const result = await host.send(`/api/compare/${offer.id}/dismiss`, {});
-    if (!result.ok) host.say(result.status === 0 ? L().sendFailed : (result.body.message ?? L().sendFailed));
+    if (!result.ok) host.say(host.errorText(result, L().sendFailed, L().errors));
   }
 
   return { repRow, installHelp, offerCard, dismiss };

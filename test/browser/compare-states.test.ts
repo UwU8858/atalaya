@@ -10,7 +10,8 @@ before(async () => {
   browser = await launch();
 });
 after(async () => {
-  await browser.close();
+  // When the browser could not start there is nothing to close (and the real reason is the one to show).
+  await (browser as Browser | undefined)?.close();
 });
 
 type Summary = { offers: Record<string, unknown>[]; [key: string]: unknown };
@@ -107,19 +108,23 @@ describe('a comparison in progress', () => {
 });
 
 describe('running and dismissing when the server says no', () => {
-  it('a refused run says why and keeps the dialog; a dismissal that fails says why', () =>
+  it('a refused run says why INSIDE the dialog and keeps it; a dismissal that fails says why', () =>
     withCompare(
       async ({ page }) => {
         await show(page, PENDING);
         await page.route('**/api/compare/*/run', (route) => route.fulfill({ status: 409, json: { message: 'Another comparison is running' } }));
         await page.click(`[data-k="offer-compare-${PENDING}"]`);
         await page.click('[data-k="confirm-run"]');
-        await page.waitForFunction(() => /Another comparison is running/.test(document.getElementById('notice')?.textContent ?? ''));
+        // Inside the dialog, as an alert: under an open dialog the rest of the page cannot be reached or read out.
+        const problem = page.locator('#compare-dialog [data-k="confirm-error"]');
+        await problem.waitFor();
+        assert.match(await problem.innerText(), /Another comparison is running/);
+        assert.equal(await problem.getAttribute('role'), 'alert');
         assert.ok(await page.locator('#compare-dialog').evaluate((d: HTMLDialogElement) => d.open), 'the dialog stays');
         await page.unroute('**/api/compare/*/run');
         await page.route('**/api/compare/*/run', (route) => route.abort());
         await page.click('[data-k="confirm-run"]');
-        await page.waitForFunction(() => /Atalaya did not answer/.test(document.getElementById('notice')?.textContent ?? ''));
+        await page.waitForFunction(() => /Atalaya did not answer/.test(document.querySelector('#compare-dialog [data-k="confirm-error"]')?.textContent ?? ''));
         await page.click('[data-k="confirm-cancel"]');
         await page.route('**/api/compare/*/dismiss', (route) => route.fulfill({ status: 500, json: { message: 'Could not dismiss it' } }));
         await page.click(`[data-k="offer-dismiss-${PENDING}"]`);

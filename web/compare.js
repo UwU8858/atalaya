@@ -30,7 +30,14 @@ export function createCompare(host) {
     return r !== undefined && !('error' in r) ? (r.name ?? '') : '';
   };
   // The text of one choice in the picker. Two offers with the same words (the same task tried twice) get their date added.
-  const pickBase = (o) => (o.task.trim() === '' ? offerLabel(o, host.lang(), L(), nameOf(o)) : `${o.project}: ${o.task.trim().slice(0, 40)}`);
+  // A long task is cut at the end of a word, and says so with "…".
+  const short = (text, max) => {
+    if (text.length <= max) return text;
+    const cut = text.slice(0, max);
+    const space = cut.lastIndexOf(' ');
+    return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s.,;:]+$/, '')}…`;
+  };
+  const pickBase = (o) => (o.task.trim() === '' ? offerLabel(o, host.lang(), L(), nameOf(o)) : `${o.project}: ${short(o.task.trim(), 48)}`);
   const pickLabel = (o) => {
     const base = pickBase(o);
     const twin = offers().some((x) => x.id !== o.id && pickBase(x) === base);
@@ -63,8 +70,11 @@ export function createCompare(host) {
   }
 
   function hide() {
+    // The view goes away: when the keyboard was inside it, focus goes to the button that opens it, not to the top of the page.
+    const inside = $('view-compare').contains(document.activeElement);
     open = false;
     host.render();
+    if (inside) $('compare-btn').focus({ preventScroll: true });
   }
 
   function ensureSelection() {
