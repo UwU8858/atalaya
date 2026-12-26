@@ -176,6 +176,8 @@ describe('keyboard focus is never dropped', () => {
       const id = 'ce00000000000030';
       await page.route('**/api/waits/*/answer', (route) => route.fulfill({ status: 200, json: { ok: true } }));
       await emit(page, 'wait', permission(id, 'ls -la'));
+      // "Allow" turns on once the page has measured that the whole request is in sight (a moment, longer on a slow machine).
+      await page.waitForSelector(`[data-k="allow-${id}"]:not([disabled])`);
       await page.focus(`[data-k="allow-${id}"]`);
       await page.keyboard.press('Enter');
       await page.waitForSelector('.sent');
