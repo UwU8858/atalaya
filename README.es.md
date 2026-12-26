@@ -3,7 +3,7 @@
 [![CI](https://github.com/UwU8858/atalaya/actions/workflows/ci.yml/badge.svg)](https://github.com/UwU8858/atalaya/actions/workflows/ci.yml)
 [![Licencia: Apache-2.0](https://img.shields.io/badge/licencia-Apache--2.0-blue.svg)](LICENSE)
 [![versión](https://img.shields.io/github/v/release/UwU8858/atalaya?label=versi%C3%B3n)](CHANGELOG.md)
-[![node](https://img.shields.io/badge/node-%E2%89%A5%2024-339933.svg)](package.json)
+[![node](https://img.shields.io/badge/node-%E2%89%A5%2024.11-339933.svg)](package.json)
 
 [English](README.md) · **Español**
 
@@ -61,7 +61,8 @@ respuesta**. Con Atalaya apagado, la terminal queda intacta. Más en [cómo func
 
 **Los ganchos necesitan Node 24 o más nuevo en el `PATH` que ve Claude Code** (`node --version` en la terminal donde corres
 `claude`). Sin él no hacen nada: la terminal funciona como siempre y su tarjeta dice «esta terminal no puede contestarse desde
-aquí: actualiza Node».
+aquí: actualiza Node». (Son dos números a propósito: la orden `atalaya` necesita 24.11, la más baja con la que se prueba;
+los ganchos son un script pequeño que corre con cualquier Node 24.)
 
 ## Abre una terminal
 
@@ -113,6 +114,7 @@ comandos. Mira [SECURITY.md](SECURITY.md) (en inglés) para reportar un problema
 ```sh
 npm run verify          # tipos, lint, pruebas con mínimo de cobertura, escaneo de datos personales y de secretos
 npm run test:browser    # la página en un Chromium real (npx playwright-core install chromium)
+npm run test:web-coverage  # lo mismo, y cuánto de web/ se ejecutó
 npm run check:pack      # el paquete corre desde node_modules
 ```
 

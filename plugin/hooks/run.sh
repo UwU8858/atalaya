@@ -21,6 +21,7 @@ case "${V%%.*}" in
   2[4-9]|[3-9][0-9]) [ -n "$N" ] && rm -f "$N" 2>/dev/null ;;
   *) note "${V:-none}"; exit 0 ;;
 esac
+# Any Node 24 is enough HERE (the hook client is small); the `atalaya` command itself asks for 24.11 ("engines").
 # A checkout runs the TypeScript (Node 24 strips the types); the npm package ships only the compiled client.js, because
 # Node will not run TypeScript from inside node_modules.
 D="$(dirname "$0")"

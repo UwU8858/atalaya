@@ -3,7 +3,7 @@
 [![CI](https://github.com/UwU8858/atalaya/actions/workflows/ci.yml/badge.svg)](https://github.com/UwU8858/atalaya/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![version](https://img.shields.io/github/v/release/UwU8858/atalaya?label=version)](CHANGELOG.md)
-[![node](https://img.shields.io/badge/node-%E2%89%A5%2024-339933.svg)](package.json)
+[![node](https://img.shields.io/badge/node-%E2%89%A5%2024.11-339933.svg)](package.json)
 
 **English** · [Español](README.es.md)
 
@@ -61,7 +61,8 @@ With Atalaya off, the terminal is untouched. See [how it works](docs/how-it-work
 
 **The hooks need Node 24 or newer in the `PATH` that Claude Code sees** (`node --version` in the terminal where you run
 `claude`). Without it they do nothing: the terminal works as usual, and its card says "this terminal cannot be answered from
-here: update Node".
+here: update Node". (Two numbers on purpose: the `atalaya` command needs 24.11, the lowest one it is tested on; the hooks
+are a small script that any Node 24 runs.)
 
 ## Open a terminal
 

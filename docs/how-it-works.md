@@ -1,6 +1,9 @@
 # How Atalaya works
 
-Atalaya keeps everything in memory (nothing is written to disk) and talks to nothing outside your computer.
+Atalaya keeps what it reads in memory: nothing your terminals say is written to disk, and it talks to nothing outside your
+computer. The only files it writes are its own small ones: the hooks' socket and its key in its state folder, a one-line
+note there when a terminal's Node is too old, and short-lived files in the temporary folder (the page that opens the
+browser, a scratch folder), removed when it stops.
 
 ## What it watches
 

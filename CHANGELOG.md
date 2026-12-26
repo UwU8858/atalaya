@@ -3,6 +3,59 @@
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/) (while it is 0.x, a minor version may change things).
 
+## Unreleased
+
+From the fourth independent review (function, security, design, accessibility and code).
+
+### Security
+- **A question is answered by position, not by its words.** The page sends which option of which question was chosen (or
+  the text you typed), and the server puts in the terminal's own words. Before, the page sent back the words it had been
+  shown (cleaned, cut or masked), which could differ from what the terminal asked. Two questions with the same text can
+  no longer be answered from the page.
+- **A plan that was cut cannot be approved here**, only in its terminal (asking for changes still works); a plan with
+  something hidden says so. The same rule as permissions: what you approve must be all on the screen.
+- **A long request is read to its end before "Allow".** While the end of the text is out of sight, "Allow this once" is off
+  and a line says why; scrolling to the end or "Show all of it" turns it on.
+- **A connector's action is in the title**: "Wants to run "delete_rows" on the connector "crm"", not only the connector.
+- More secrets are masked (tokens of GitLab, npm, Hugging Face, SendGrid and others, `Authorization` headers, passwords in
+  URLs and in `curl -u`, `mysql -p`, `--password`), invisible characters used to hide text are removed everywhere a name
+  is shown, and the cleaning stays fast on hostile input.
+- **Only the real critical-thinking plugin runs**: its marketplace must have been added from
+  `UwU8858/critical-thinking-claude`, not just carry that name.
+- A file with thousands of `<link>` or `<img>` tags no longer stalls the Compare preview; a line longer than the reader's
+  limit no longer makes it re-read; a sub-folder named `..something` is accepted and `..` still refused.
+
+### Fixed
+- A subagent's question stayed open after its terminal went on; a permission asked by a subagent is no longer closed when
+  the main conversation stops.
+- **Spanish stays Spanish**: what the server refuses is said in the language of the page (by its code), and the two lines
+  the server writes about a waiting terminal are translated.
+- A terminal that waits for you without the plugin said nothing useful; its card now says to answer in its terminal, why,
+  and the command to attach.
+- Long names, questions and options wrap on a phone instead of pushing the page sideways.
+- `--only-under` with a folder that does not exist stops with a clear sentence instead of showing an empty page.
+- The release workflow called `npm run verify`, whose secret scan needs a program its runner does not have: a tag could
+  never publish. It now runs the same checks with the pinned gitleaks action of CI.
+
+### Accessibility
+- Keyboard focus is never dropped at the top of the page: after answering it is on "Sent", when an ask goes away it is on
+  its card, when Compare closes it is on its button, and arrows that turn off hand focus to the other one.
+- Messages are announced: the message place is always on the page (and has a button to close it), a refused comparison is
+  said inside its dialog, and the summary and the banner are only rewritten when their words change.
+- The lanes say their stretches in words (a tooltip, and text for a screen reader), differ in shape as well as colour, reach
+  3:1 against their track in both themes, and the legend names every colour, on a phone too.
+- One `main` landmark; "Skip to the terminals" goes to what is on screen; boxes that scroll can be scrolled with the
+  keyboard; grey text and the edges of fields have more contrast; bigger targets for a finger.
+- The reputation of a candidate is one named thing for a screen reader, and its name carries what was only a tooltip.
+
+### Changed
+- With more than 8 terminals the lanes show the ones that need you first, with "Show all N terminals".
+- Dependabot waits 7 days before proposing a version, like `.npmrc`.
+
+### Added
+- Fast, seeded mass simulations as tests (thousands of commands, junk requests, texts and files), a test that every error
+  code has words in both languages, and browser tests of reading, focus, announcements and phone widths.
+
 ## 0.2.1 - 2026-12-15
 
 From the third independent review.
