@@ -82,7 +82,8 @@ The cap is shown in the confirmation ("Each run stops at $0.25") and handed to t
 critical-thinking 0.3.1 or later. With an older plugin runs still work, without a cap, and the dialog says so.
 
 Data is read from `$CT_JOURNAL_DIR` or `~/.critical-thinking`. Without the plugin the card says how to install it. Only the
-plugin from the `critical-thinking-claude` marketplace is ever run.
+plugin from the `critical-thinking-claude` marketplace, added from `UwU8858/critical-thinking-claude`, is ever run (a
+marketplace with the same name added from another place is refused, and the terminal says so).
 
 ## The demo never spends
 

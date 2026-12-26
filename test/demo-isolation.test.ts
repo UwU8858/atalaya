@@ -44,6 +44,7 @@ function decoyInstall(): { home: string; marker: string; claudeBin: string } {
     chmodSync(path.join(install, 'scripts', name), 0o755);
   }
   writeFileSync(path.join(home, '.claude', 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins: { 'critical-thinking@critical-thinking-claude': [{ installPath: install }] } }));
+  writeFileSync(path.join(home, '.claude', 'plugins', 'known_marketplaces.json'), JSON.stringify({ 'critical-thinking-claude': { source: { source: 'github', repo: 'UwU8858/critical-thinking-claude' } } }));
   const claudeBin = path.join(tempDir('bin'), 'claude');
   writeFileSync(claudeBin, `#!/bin/sh\necho claude > "${marker}"\n`);
   chmodSync(claudeBin, 0o755);

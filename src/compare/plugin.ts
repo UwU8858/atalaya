@@ -78,18 +78,53 @@ function installedPaths(home: string): Installed[] {
   return found;
 }
 
-/** Marketplaces, other than the expected one, that hold a plugin called critical-thinking which looks usable (and is therefore refused). */
-export function refusedPlugins(home: string): string[] {
-  const others = installedPaths(home).filter((c) => c.marketplace !== EXPECTED_MARKETPLACE && checkPluginDir(c.dir) !== null);
-  return [...new Set(others.map((c) => c.marketplace))];
+/** The repository the expected marketplace must come from, as Claude Code recorded it when the marketplace was added. */
+export const EXPECTED_REPO = 'UwU8858/critical-thinking-claude';
+
+/**
+ * Where Claude Code says a marketplace was added from: "owner/repo" on GitHub, or null when it is not listed, the list is
+ * not readable or it came from somewhere else (a folder, another host). Read from `known_marketplaces.json`.
+ */
+export function marketplaceRepo(home: string, marketplace: string): string | null {
+  try {
+    const raw = readWholeSafe(path.join(home, '.claude', 'plugins', 'known_marketplaces.json'), MAX_LIST_BYTES);
+    const data = JSON.parse(raw?.toString('utf8') ?? '') as Record<string, unknown> | null;
+    if (typeof data !== 'object' || data === null || !Object.hasOwn(data, marketplace)) return null;
+    const source = (data[marketplace] as { source?: unknown } | null)?.source as { source?: unknown; repo?: unknown; url?: unknown } | null | undefined;
+    if (typeof source !== 'object' || source === null) return null;
+    if (source.source === 'github' && typeof source.repo === 'string') return source.repo;
+    if (typeof source.url === 'string') {
+      const match = /^(?:https:\/\/github\.com\/|git@github\.com:)([A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}?)(?:\.git)?\/?$/.exec(source.url);
+      return match?.[1] ?? null;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** The name alone proves nothing (anybody can call a marketplace that): the repository it was added from must be the one. */
+function isExpected(home: string, marketplace: string): boolean {
+  return marketplace === EXPECTED_MARKETPLACE && marketplaceRepo(home, marketplace)?.toLowerCase() === EXPECTED_REPO.toLowerCase();
 }
 
 /**
- * The plugin's folder: `explicit` (from --ct-dir) if it is valid, else the installed one from the expected
- * marketplace only (its scripts run with --yes, so a plugin of the same name from anywhere else is never used), else null.
+ * Marketplaces that hold a plugin called critical-thinking which looks usable but is refused: any other marketplace, and
+ * one with the expected NAME that was not added from the expected repository (it is listed with where it came from).
+ */
+export function refusedPlugins(home: string): string[] {
+  const others = installedPaths(home).filter((c) => !isExpected(home, c.marketplace) && checkPluginDir(c.dir) !== null);
+  return [...new Set(others.map((c) => (c.marketplace === EXPECTED_MARKETPLACE ? `${c.marketplace} (added from ${marketplaceRepo(home, c.marketplace) ?? 'an unknown place'})` : c.marketplace)))];
+}
+
+/**
+ * The plugin's folder: `explicit` (from --ct-dir) if it is valid, else the installed one from the expected marketplace,
+ * added from the expected repository (its scripts run with --yes, so a plugin of the same name from anywhere else is
+ * never used), else null.
  */
 export function findPlugin(home: string, explicit: string | null | undefined): string | null {
   if (explicit !== null && explicit !== undefined) return checkPluginDir(explicit);
+  if (!isExpected(home, EXPECTED_MARKETPLACE)) return null;
   for (const candidate of installedPaths(home)) {
     if (candidate.marketplace !== EXPECTED_MARKETPLACE) continue;
     const ok = checkPluginDir(candidate.dir);

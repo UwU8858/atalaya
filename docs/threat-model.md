@@ -76,8 +76,10 @@ ran from somebody else's repository**. So:
   and plugin names never start with `.` or `-` (so never `.` or `..`). Otherwise no command is shown, only a notice that a safe
   command could not be built.
 - **Only the expected plugin runs.** Atalaya uses an installed `critical-thinking` only from the marketplace
-  `critical-thinking-claude` (UwU8858/critical-thinking-claude); one from another marketplace is not run and a message on the
-  terminal says so (`--ct-dir` explicit still works). Versions are compared as numbers (0.10.0 is newer than 0.9.0).
+  `critical-thinking-claude`, and only when Claude Code's own list of marketplaces (`~/.claude/plugins/known_marketplaces.json`)
+  says that marketplace was added from the GitHub repository `UwU8858/critical-thinking-claude`: a marketplace can be given
+  any name, so the name alone is not trusted. One from another marketplace, or from a marketplace with that name added from
+  somewhere else, is not run and a message on the terminal says so (`--ct-dir` explicit still works). Versions are compared as numbers (0.10.0 is newer than 0.9.0).
 - **Everything shown is text.** Diffs, names, tasks and errors are cleaned (control and invisible characters removed, secrets
   masked, length capped) and set with `textContent`, never as HTML.
 - **A file of a newer `schema_version`** than Atalaya knows (1) is refused and reported, a broken one is skipped.

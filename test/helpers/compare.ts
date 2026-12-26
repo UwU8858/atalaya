@@ -65,6 +65,11 @@ export function put(root: string, rel: string, content: string | Buffer): void {
   writeFileSync(file, content);
 }
 
+/** Says, as Claude Code does in its own list, which repository the plugin's marketplace was added from (the real one by default). */
+export function knownMarketplace(home: string, repo = 'UwU8858/critical-thinking-claude'): void {
+  put(home, '.claude/plugins/known_marketplaces.json', JSON.stringify({ 'critical-thinking-claude': { source: { source: 'github', repo }, installLocation: '/somewhere' } }));
+}
+
 export interface Data {
   readonly dir: string;
   /** The results folder of the offer. */

@@ -9,7 +9,7 @@ import { acceptsBudget, checkPluginDir, findPlugin } from '../src/compare/plugin
 import { CompareService, pluginActions } from '../src/compare/service.ts';
 import { readOffers, readResult } from '../src/compare/store.ts';
 import { resolveExecutable } from '../src/util/process.ts';
-import { put } from './helpers/compare.ts';
+import { knownMarketplace, put } from './helpers/compare.ts';
 import { tempDir } from './helpers/hooks.ts';
 
 const hasPython = resolveExecutable('python3') !== null;
@@ -44,8 +44,10 @@ describe('finding the plugin', () => {
     const { ctDir } = stubPlugin();
     const home = tempDir('home');
     put(home, '.claude/plugins/installed_plugins.json', JSON.stringify({ version: 2, plugins: { 'other@market': [{ installPath: tempDir('x') }], 'critical-thinking@critical-thinking-claude': [{ scope: 'user', installPath: ctDir }] } }));
+    knownMarketplace(home);
     assert.equal(findPlugin(home, null), checkPluginDir(ctDir));
     const cached = tempDir('home');
+    knownMarketplace(cached);
     put(cached, '.claude/plugins/cache/critical-thinking-claude/critical-thinking/0.3.0/scripts/offer.py', STUB);
     assert.ok(findPlugin(cached, undefined)?.endsWith(path.join('critical-thinking', '0.3.0')));
   });

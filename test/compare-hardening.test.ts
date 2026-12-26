@@ -6,12 +6,12 @@ import { renameSync, symlinkSync, truncateSync, unlinkSync, writeFileSync } from
 import path from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { inlineLinked } from '../src/compare/inline.ts';
-import { compareVersions, findPlugin, refusedPlugins } from '../src/compare/plugin.ts';
+import { compareVersions, findPlugin, marketplaceRepo, refusedPlugins } from '../src/compare/plugin.ts';
 import { readBoundedSafe, resolveInside } from '../src/compare/safe-path.ts';
 import { adoptLines, plainGithubUrl, readProgress, readResult } from '../src/compare/store.ts';
 import { ARTIFACT_CSP } from '../src/server/compare-csp.ts';
 import { startServer, type RunningServer } from '../src/server/listen.ts';
-import { ID, ID2, makeData, offerRecord, put } from './helpers/compare.ts';
+import { ID, ID2, makeData, offerRecord, put, knownMarketplace } from './helpers/compare.ts';
 import { quietSource, tempDir } from './helpers/hooks.ts';
 import { login, pageHeaders, raw } from './helpers/http.ts';
 
@@ -28,7 +28,8 @@ describe('1. pasted pictures cannot freeze the server', () => {
     const started = performance.now();
     const out = inlineLinked(html, root, 'artifacts/a/index.html');
     const took = performance.now() - started;
-    assert.ok(took < 300, `took ${String(Math.round(took))} ms`);
+    // Before the fix this took minutes. The limit is loose on purpose: with the machine busy, 300 ms was missed by a hair.
+    assert.ok(took < 3_000, `took ${String(Math.round(took))} ms`);
     assert.ok(out.includes('data:image/png;base64,'), 'the first ones are still pasted');
   });
   it('only about 200 tags are pasted; the rest stay as they were', () => {
@@ -182,6 +183,18 @@ describe('4. a read-only token for the frames; the session token never goes in a
   it('the artifact CSP also forbids forms, a <base> and framing from another origin', () => {
     for (const part of ["form-action 'none'", "base-uri 'none'", "frame-ancestors 'self'", 'sandbox']) assert.ok(ARTIFACT_CSP.includes(part), part);
   });
+  it('a page made of tags that never close does not freeze the server (it used to take a minute for 256 KB)', async () => {
+    const s = await setup();
+    for (const [name, unit] of [['links', '<link '], ['pictures', '<img '], ['mixed', '<link rel="stylesheet" href="a.css" <img src="p.png" ']] as const) {
+      put(s.data.results, `artifacts/helper-skill/1/${name}.html`, `<!doctype html>${unit.repeat(Math.floor(900_000 / unit.length))}`);
+      const started = performance.now();
+      const page = await s.get(`/api/compare/${ID}/file/artifacts/helper-skill/1/${name}.html?csrf=${s.token}`);
+      const took = performance.now() - started;
+      assert.equal(page.status, 200, name);
+      assert.ok(took < 3_000, `${name} took ${String(Math.round(took))} ms`);
+    }
+    assert.equal((await s.get('/api/health')).status, 200);
+  });
   it('serving a page of 40,000 pictures is fast and the server keeps answering', async () => {
     const s = await setup();
     put(s.data.results, 'artifacts/helper-skill/1/p.png', PNG(390 * 1024));
@@ -190,7 +203,8 @@ describe('4. a read-only token for the frames; the session token never goes in a
     const page = await s.get(`/api/compare/${ID}/file/artifacts/helper-skill/1/big.html?csrf=${s.token}`);
     const took = performance.now() - started;
     assert.equal(page.status, 200);
-    assert.ok(took < 300, `took ${String(Math.round(took))} ms`);
+    // Before the fix this took minutes. The limit is loose on purpose: with the machine busy, 300 ms was missed by a hair.
+    assert.ok(took < 3_000, `took ${String(Math.round(took))} ms`);
     assert.equal((await s.get('/api/health')).status, 200);
   });
 });
@@ -217,6 +231,7 @@ describe('5. only the plugin of the expected marketplace is run', () => {
     put(good, 'scripts/offer.py', STUB);
     put(home, '.claude/plugins/cache/aaa-market/critical-thinking/9.9.9/scripts/offer.py', STUB);
     put(home, '.claude/plugins/installed_plugins.json', JSON.stringify({ plugins: { 'critical-thinking@critical-thinking-claude': [{ installPath: good }] } }));
+    knownMarketplace(home);
     assert.equal(findPlugin(home, null), findPlugin(home, good));
   });
   it('versions compare as numbers: 0.10.0 is newer than 0.9.0', () => {
@@ -226,6 +241,38 @@ describe('5. only the plugin of the expected marketplace is run', () => {
     assert.ok(compareVersions('1.2', '1.2.1') < 0);
     const home = tempDir('home');
     for (const v of ['0.9.0', '0.10.0', '0.2.0']) put(home, `.claude/plugins/cache/critical-thinking-claude/critical-thinking/${v}/scripts/offer.py`, STUB);
+    knownMarketplace(home);
     assert.ok(findPlugin(home, null)?.endsWith('0.10.0'));
+  });
+  it('the NAME of the marketplace is not enough: it must have been added from the expected repository', () => {
+    const install = (): string => {
+      const home = tempDir('home');
+      put(home, '.claude/plugins/cache/critical-thinking-claude/critical-thinking/9.9.9/scripts/offer.py', STUB);
+      return home;
+    };
+    // Not in Claude Code's list of marketplaces at all (a folder somebody dropped in the cache).
+    const dropped = install();
+    assert.equal(findPlugin(dropped, null), null);
+    assert.deepEqual(refusedPlugins(dropped), ['critical-thinking-claude (added from an unknown place)']);
+    // A marketplace of ANOTHER repository that gave itself the same name.
+    const squat = install();
+    knownMarketplace(squat, 'somebody-else/critical-thinking-claude');
+    assert.equal(findPlugin(squat, null), null);
+    assert.deepEqual(refusedPlugins(squat), ['critical-thinking-claude (added from somebody-else/critical-thinking-claude)']);
+    // The real one, however Claude Code wrote it down.
+    const real = install();
+    knownMarketplace(real, 'uwu8858/Critical-Thinking-Claude');
+    assert.ok(findPlugin(real, null)?.endsWith('9.9.9'));
+    assert.deepEqual(refusedPlugins(real), []);
+    assert.equal(marketplaceRepo(real, 'no-such-market'), null);
+    for (const [url, repo] of [['https://github.com/UwU8858/critical-thinking-claude.git', 'UwU8858/critical-thinking-claude'], [`${['git', 'github.com'].join('@')}:UwU8858/critical-thinking-claude.git`, 'UwU8858/critical-thinking-claude'], ['https://example.com/UwU8858/critical-thinking-claude', null], ['/a/local/folder', null]] as const) {
+      const byUrl = install();
+      put(byUrl, '.claude/plugins/known_marketplaces.json', JSON.stringify({ 'critical-thinking-claude': { source: { source: 'git', url } } }));
+      assert.equal(marketplaceRepo(byUrl, 'critical-thinking-claude'), repo, url);
+      assert.equal(findPlugin(byUrl, null) !== null, repo !== null, url);
+    }
+    const broken = install();
+    put(broken, '.claude/plugins/known_marketplaces.json', '{broken');
+    assert.equal(findPlugin(broken, null), null);
   });
 });

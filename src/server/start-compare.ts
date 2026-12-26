@@ -2,7 +2,7 @@
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { createDemoCompare, type DemoCompare } from '../compare/demo.ts';
-import { acceptsBudget, EXPECTED_MARKETPLACE, findPlugin, refusedPlugins } from '../compare/plugin.ts';
+import { acceptsBudget, EXPECTED_MARKETPLACE, EXPECTED_REPO, findPlugin, refusedPlugins } from '../compare/plugin.ts';
 import { CompareService, pluginActions } from '../compare/service.ts';
 import { DEFAULT_BUDGET_PER_RUN } from '../shared/constants.ts';
 import type { StartOptions } from './listen.ts';
@@ -28,7 +28,7 @@ export function setupCompare(options: StartOptions, source: StateSource, hub: Ev
     const refused = refusedPlugins(home);
     if (refused.length > 0) {
       console.error(
-        `atalaya: found a "critical-thinking" plugin from the marketplace "${refused.join('", "')}", not from "${EXPECTED_MARKETPLACE}" (UwU8858/critical-thinking-claude). It is not run. Install the right one or start Atalaya with --ct-dir <folder>.`,
+        `atalaya: found a "critical-thinking" plugin from the marketplace "${refused.join('", "')}", not from "${EXPECTED_MARKETPLACE}" as added from github.com/${EXPECTED_REPO}. It is not run. Install the right one or start Atalaya with --ct-dir <folder>.`,
       );
     }
   }
