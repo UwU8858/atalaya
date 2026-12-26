@@ -149,8 +149,16 @@ export const DENIED_WITHOUT_REASON = 'The user did not allow this from Atalaya.'
 export const PLAN_CHANGES_PREFIX = 'The user asks for changes to the plan: ';
 export const MESSAGE_MAX_CHARS = 500;
 
-const CONTROL_RANGES = ['0000-0008', '000b-001f', '007f-009f', '061c', '200b-200f', '202a-202e', '2060', '2066-2069', 'feff'];
-const CONTROLS = new RegExp(`[${CONTROL_RANGES.map((range) => range.split('-').map((code) => `\\u${code}`).join('-')).join('')}]`, 'gu');
+/**
+ * Characters nobody can see, as the inside of a character class (for a RegExp with the `u` flag): every "format" character
+ * (soft hyphen, bidi marks and overrides, zero-width spaces and joiners, word joiner and the invisible operators, the
+ * BOM, the "tag" characters), the line and paragraph separators, the blank fillers (combining grapheme joiner, Hangul and
+ * Khmer fillers) and the whole tag and variation-selector block, which is used to hide instructions from the eye.
+ * ONE copy: the server's sanitizer (src/util/sanitize.ts) uses this same list.
+ */
+export const INVISIBLE_CLASS = '\\p{Cf}\\p{Zl}\\p{Zp}\\u034f\\u115f\\u1160\\u17b4\\u17b5\\u3164\\uffa0\\u{e0000}-\\u{e0fff}';
+// eslint-disable-next-line no-misleading-character-class -- combining marks that draw nothing are listed one by one on purpose
+const CONTROLS = new RegExp(`[\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f${INVISIBLE_CLASS}]`, 'gu');
 
 /** Cleans a message that goes back to Claude: no control, bidi or invisible characters, and cut. */
 export function cleanMessage(text: string, max: number): string {

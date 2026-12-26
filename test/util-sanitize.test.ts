@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { isTruncated, maskSecrets, sanitize } from '../src/util/sanitize.ts';
+import { isTruncated, maskSecrets, sanitize, sanitizeChecked } from '../src/util/sanitize.ts';
 
 // Fake secrets are built at runtime from pieces so the repository holds no key-looking literals.
 const fakeAnthropicKey = 'sk-' + 'ant-' + 'x'.repeat(20);
@@ -36,6 +36,63 @@ describe('maskSecrets', () => {
   });
 });
 
+describe('maskSecrets: the shapes people really paste', () => {
+  // Invented values, built from pieces so that no line of this file looks like a key.
+  const value = 'hunter2' + 'hunter2';
+  const cases: readonly (readonly [string, string])[] = [
+    [`DB_PASSWORD=${value}`, 'DB_PASSWORD=[hidden]'],
+    [`PGPASSWORD=${value} psql`, 'PGPASSWORD=[hidden] psql'],
+    ['GITHUB_' + 'TOKEN=' + 'abcdef1234567890' + 'abcdef', 'GITHUB_TOKEN=[hidden]'],
+    ['AWS_SECRET_ACCESS_' + 'KEY=' + 'wJalrXUtnFEMI' + 'K7MDENGbPxRfiCYEXAMPLE', 'AWS_SECRET_ACCESS_KEY=[hidden]'],
+    ['client_' + 'secret=' + 'abcdef' + '123456', 'client_secret=[hidden]'],
+    [`DB_PASS=${value}`, 'DB_PASS=[hidden]'],
+    [`{"password": "${value}"}`, '{"password": [hidden]}'],
+    [`password = "two words here"`, 'password = [hidden]'],
+    [`postgres://admin:${value}@db.example.com/app`, 'postgres://admin:[hidden]@db.example.com/app'],
+    [`curl -u admin:${value} https://example.com`, 'curl -u admin:[hidden] https://example.com'],
+    [`mysql -p${value} shop`, 'mysql -p[hidden] shop'],
+    [`tool --password ${value}`, 'tool --password [hidden]'],
+    [`tool --api-key ${value}`, 'tool --api-key [hidden]'],
+    ['Authorization: Basic ' + 'YWRtaW46aHVudGVy' + 'Mmh1bnRlcjI=', 'Authorization: Basic [hidden]'],
+    ['S' + 'G.' + 'a'.repeat(22) + '.' + 'b'.repeat(43), '[hidden]'],
+    ['r' + 'e_' + 'AbCdEfGh_123456789' + 'abcdefghijklmn', '[hidden]'],
+    ['np' + 'm_' + 'a1'.repeat(18), '[hidden]'],
+    ['glp' + 'at-' + 'abcdefghij' + '1234567890', '[hidden]'],
+  ];
+  for (const [text, expected] of cases) {
+    test(`hides the value of: ${expected}`, () => {
+      assert.equal(maskSecrets(text), expected);
+    });
+  }
+
+  test('leaves alone what only looks a little like one', () => {
+    for (const text of [
+      'max_tokens=100000',
+      'git commit -m "fix: tokens"',
+      'mysql -u root -p shop',
+      'see http://example.com:8080/path',
+      'curl -u admin https://example.com',
+      'npm run build -- --pass-through abc',
+      'git push --force-with-lease',
+      'the secret: is that it works',
+    ]) {
+      assert.equal(maskSecrets(text), text);
+    }
+  });
+
+  test('stays fast on text built to make a pattern go back and forth', () => {
+    for (const unit of ['eyJ-', 'sk-ant-', 'token=', 'Bearer ', '-----BEGIN ' + 'PRIVATE KEY-----', 'a_', 'a://', 'SG.', '-u ', '--a-', 'mysql ', 'A_', 're_a', 'Authorization ', 'a.a-', ' ']) {
+      const text = unit.repeat(Math.ceil(200_000 / unit.length));
+      const started = performance.now();
+      maskSecrets(text);
+      sanitize(text, 2_000);
+      const took = performance.now() - started;
+      // Before the fix "eyJ-" took 34 s for half of this; the limit is loose so a busy machine does not trip it.
+      assert.ok(took < 2_000, `${JSON.stringify(unit)} took ${String(Math.round(took))} ms`);
+    }
+  });
+});
+
 describe('sanitize', () => {
   test('returns null for non-strings and for empty results', () => {
     assert.equal(sanitize(42, 10), null);
@@ -46,6 +103,33 @@ describe('sanitize', () => {
   test('removes control and invisible characters but keeps tabs and newlines', () => {
     const out = sanitize('a\u0000b\u007fc\u200bd\u202ee\ufefff\tg\nh', 100);
     assert.equal(out, 'abcdef\tg\nh');
+  });
+
+  test('removes every character nobody can see, and says so', () => {
+    // Soft hyphen, Arabic letter mark, Mongolian vowel separator, word joiner, invisible plus, Hangul filler, line separator
+    // and two "tag" characters (the ones used to hide instructions from the eye).
+    for (const code of [0xad, 0x61c, 0x180e, 0x2060, 0x2064, 0x3164, 0x115f, 0xffa0, 0x2028, 0x2029, 0x34f, 0xe0001, 0xe0041, 0xe007f, 0xe0100]) {
+      const shown = sanitizeChecked(`cat data${String.fromCodePoint(code)}.txt`, 100);
+      assert.equal(shown.text, 'cat data.txt', `U+${code.toString(16)}`);
+      assert.equal(shown.altered, true, `U+${code.toString(16)}`);
+    }
+    assert.deepEqual(sanitizeChecked('plain text, nothing odd', 100), { text: 'plain text, nothing odd', altered: false, cut: false });
+  });
+
+  test('a Windows line ending is a line ending; a carriage return alone is shown as a new line and counted', () => {
+    assert.deepEqual(sanitizeChecked('one\r\ntwo', 100), { text: 'one\ntwo', altered: false, cut: false });
+    assert.deepEqual(sanitizeChecked('echo safe\rrm -rf x', 100), { text: 'echo safe\nrm -rf x', altered: true, cut: false });
+  });
+
+  test('megabytes cost the same as a page: only the start is cleaned, and the cut is said', () => {
+    const started = performance.now();
+    const shown = sanitizeChecked(`${'\u200b'.repeat(3_000_000)}hidden at the end`, 50);
+    assert.ok(performance.now() - started < 1_000);
+    assert.equal(shown.altered, true);
+    const long = sanitizeChecked('word '.repeat(1_000_000), 20);
+    assert.equal(long.altered, true);
+    assert.equal(long.text?.length, 20);
+    assert.ok(long.text.endsWith('…'));
   });
 
   test('masks secrets', () => {
