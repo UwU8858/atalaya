@@ -2,6 +2,7 @@
 import { terminals, flows, T, ui } from './state.js';
 import { $, el, clock, span, stateName } from './dom.js';
 import { attachRow } from './asks.js';
+import { lastLineOf } from './list.js';
 
 function nodeState(n) {
   const fn = T().node[n.state] ?? T().node.unknown;
@@ -36,7 +37,7 @@ export function renderDetail() {
     el('span', { class: `pill ${term.state}`, text: stateName(term.state) }),
   );
   const parts = [head];
-  if (term.lastLine) parts.push(el('p', { class: 'det-line' }, `${t.lastLine} `, el('b', { text: term.lastLine })));
+  if (term.lastLine) parts.push(el('p', { class: 'det-line' }, `${t.lastLine} `, el('b', { text: lastLineOf(term) })));
 
   const nodes = flows.get(term.id) ?? [];
   const root = nodes.find((n) => n.parentId === null);

@@ -10,7 +10,8 @@ before(async () => {
   browser = await launch();
 });
 after(async () => {
-  await browser.close();
+  // When the browser could not start there is nothing to close (and the real reason is the one to show).
+  await (browser as Browser | undefined)?.close();
 });
 
 /** The first state, said not to be the demo and to allow answering and opening. */
@@ -112,11 +113,8 @@ describe('answering a permission', () => {
           await page.waitForFunction(() => document.querySelector('#notice')?.textContent !== '');
           assert.match(await notice.innerText(), expected, String(status));
           assert.equal(await page.locator('.sent').count(), 0, 'nothing is marked as sent');
-          await page.evaluate(() => document.getElementById('notice')?.setAttribute('hidden', ''));
-          await page.evaluate(() => {
-            const n = document.getElementById('notice');
-            if (n) n.textContent = '';
-          });
+          await page.click('#notice-close');
+          assert.equal(await notice.textContent(), '', 'the close button clears the message');
         }
       },
       true,
@@ -127,7 +125,7 @@ describe('answering a permission', () => {
       await emit(page, 'wait', { ...permission, partial: true });
       await page.waitForSelector(`[data-k="deny-${permission.id}"]`);
       assert.equal(await page.locator(`[data-k="allow-${permission.id}"]`).count(), 0);
-      assert.match(await page.locator('[data-wait] ~ .note, .note').first().innerText(), /Part of this was hidden/);
+      assert.match(await page.locator(`[data-wait="${permission.id}"] .note`).first().innerText(), /Part of this was hidden/);
     }));
 
   it('a run that only watches: it says to answer in the terminal and offers no button', () =>
@@ -144,7 +142,7 @@ describe('answering a permission', () => {
         ['Write', /create or overwrite a file/],
         ['MultiEdit', /change a file/],
         ['Task', /start a subagent/],
-        ['mcp__shop__order', /connector \(shop\)/],
+        ['mcp__shop__order', /run "order" on the connector "shop"/],
         ['Glob', /use Glob/],
       ];
       for (const [i, [tool, words]] of cases.entries()) {
@@ -188,12 +186,12 @@ describe('answering a question', () => {
       await page.fill('.more:not([hidden]) input', 'Green');
       await page.click(`[data-k="other-${oneQuestion.id}-send"]`);
       await page.waitForSelector('.sent');
-      assert.deepEqual(sent, [{ decision: 'answer', answers: { 'Which one?': 'Green' } }]);
+      assert.deepEqual(sent, [{ decision: 'answer', picks: [{ text: 'Green' }] }]);
       await emit(page, 'wait_closed', { id: oneQuestion.id, terminalId: oneQuestion.terminalId, outcome: 'answered' });
       await emit(page, 'wait', { ...oneQuestion, id: 'cd00000000000008' });
       await page.click('[data-k="opt-cd00000000000008-1"]');
       await page.waitForFunction(() => document.querySelectorAll('.sent').length > 0);
-      assert.deepEqual(sent.at(-1), { decision: 'answer', answers: { 'Which one?': 'Blue' } });
+      assert.deepEqual(sent.at(-1), { decision: 'answer', picks: [{ options: [1] }] });
     }));
 
   it('several questions: a form with choices and a field of your own, sent together', () =>
@@ -206,7 +204,7 @@ describe('answering a question', () => {
       await page.check(`[data-k="q-${twoQuestions.id}-1-1"]`);
       await page.click(`[data-k="send-${twoQuestions.id}"]`);
       await page.waitForSelector('.sent');
-      assert.deepEqual(sent, [{ decision: 'answer', answers: { 'Which colour?': 'Blue', 'Which extras?': 'Dark mode, Print' } }]);
+      assert.deepEqual(sent, [{ decision: 'answer', picks: [{ options: [1] }, { options: [0, 1] }] }]);
     }));
 
   it('several questions: what you type in "your answer" wins over the choices', () =>
@@ -216,8 +214,14 @@ describe('answering a question', () => {
       await page.check(`[data-k="q-${twoQuestions.id}-0-0"]`);
       await page.fill(`[data-k="q-${twoQuestions.id}-0-other"]`, 'Purple');
       await page.click(`[data-k="send-${twoQuestions.id}"]`);
+      // The second question has no answer: nothing is sent, the page says so and the keyboard goes to that question.
+      await page.waitForFunction(() => /Choose an option or write an answer for every question/.test(document.getElementById('notice')?.textContent ?? ''));
+      assert.equal(sent.length, 0);
+      assert.equal(await page.evaluate(() => (document.activeElement as HTMLElement).dataset.k), `q-${twoQuestions.id}-1-0`);
+      await page.check(`[data-k="q-${twoQuestions.id}-1-1"]`);
+      await page.click(`[data-k="send-${twoQuestions.id}"]`);
       await page.waitForSelector('.sent');
-      assert.deepEqual(sent, [{ decision: 'answer', answers: { 'Which colour?': 'Purple', 'Which extras?': '' } }]);
+      assert.deepEqual(sent, [{ decision: 'answer', picks: [{ text: 'Purple' }, { options: [1] }] }]);
     }));
 });
 
