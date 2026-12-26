@@ -6,7 +6,7 @@ export function applyStatic() {
   const t = T();
   document.documentElement.lang = ui.lang;
   document.documentElement.dataset.theme = ui.theme;
-  for (const node of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-t]'))) node.textContent = t[node.dataset.t] ?? '';
+  for (const node of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-t]'))) setLive(node, t[node.dataset.t] ?? '');
   for (const node of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-tp]'))) node.setAttribute('placeholder', t[node.dataset.tp] ?? '');
   $('lang').value = ui.lang;
   const toggle = $('theme');
@@ -26,9 +26,20 @@ export function renderSummary() {
   const waiting = waitingCount();
   const box = $('summary');
   // While Atalaya is unreachable the list may be stale or empty: say nothing rather than "nothing runs".
-  if (n === 0 && ui.conn !== 'live') return box.replaceChildren();
+  const silent = n === 0 && ui.conn !== 'live';
+  const tail = silent || n === 0 ? '' : waiting > 0 ? t.waitingCount(waiting) : t.noneWaiting;
+  const text = silent ? '' : `${t.summary(n)}${tail === '' ? '' : ` ${tail}`}`;
+  // This place is read out by screen readers whenever it changes: it is written only when its words really changed (the
+  // page redraws every few seconds, and "5 terminals today" would be said again and again).
+  if (box.textContent === text) return;
+  if (silent) return box.replaceChildren();
   box.replaceChildren(t.summary(n));
-  if (n > 0) box.append(' ', waiting > 0 ? el('span', { class: 'waiting', text: t.waitingCount(waiting) }) : t.noneWaiting);
+  if (tail !== '') box.append(' ', waiting > 0 ? el('span', { class: 'waiting', text: tail }) : tail);
+}
+
+/** Sets the text of a place that is read out when it changes, only if it changed. */
+function setLive(node, text) {
+  if (node.textContent !== text) node.textContent = text;
 }
 
 export function renderBanner() {
@@ -46,10 +57,10 @@ export function renderBanner() {
   else if (ui.demo) [pick, tone] = [t.bDemo, 'info'];
   else if (ui.health === 'starting' || ui.conn === 'connecting') [pick, tone, busy] = [t.bStarting, 'info', true];
   const banner = $('banner');
-  banner.hidden = pick === null;
+  if (banner.hidden !== (pick === null)) banner.hidden = pick === null;
   if (pick === null) return;
-  banner.dataset.tone = tone;
-  banner.dataset.busy = busy ? 'yes' : 'no';
-  $('banner-title').textContent = pick[0];
-  $('banner-text').textContent = pick[1];
+  if (banner.dataset.tone !== tone) banner.dataset.tone = tone;
+  if (banner.dataset.busy !== (busy ? 'yes' : 'no')) banner.dataset.busy = busy ? 'yes' : 'no';
+  setLive($('banner-title'), pick[0]);
+  setLive($('banner-text'), pick[1]);
 }

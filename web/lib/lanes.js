@@ -1,27 +1,58 @@
 // @ts-check
-import { lanes, terminals, T, ui } from './state.js';
+import { WAITING, lanes, terminals, T, ui } from './state.js';
 import { $, el, button, clock, stateName } from './dom.js';
-import { choose } from './render.js';
+import { choose, render } from './render.js';
+
+/** With more terminals than this the lanes are folded, so the cards that wait for an answer stay on the first screen. */
+const LANES_SHOWN = 8;
+/** The last stretches of a lane that a screen reader is told about, one by one. */
+const STRETCHES_READ = 5;
+let showAll = false;
+
+const firstMs = (term) => lanes.get(term.id)?.[0]?.fromMs ?? term.sinceMs;
 
 function laneOrder() {
-  return [...terminals.values()].sort((a, b) => (lanes.get(a.id)?.[0]?.fromMs ?? a.sinceMs) - (lanes.get(b.id)?.[0]?.fromMs ?? b.sinceMs));
+  return [...terminals.values()].sort((a, b) => firstMs(a) - firstMs(b));
 }
+
+/** The lanes to draw: all of them, or (folded) the ones that need you, then the busy ones, then the latest to change. */
+function shownLanes(list) {
+  if (showAll || list.length <= LANES_SHOWN) return list;
+  const rank = (term) => (WAITING.has(term.state) ? 0 : term.state === 'working' ? 1 : term.id === ui.selected ? 2 : 3);
+  const keep = new Set([...list].sort((a, b) => rank(a) - rank(b) || b.sinceMs - a.sinceMs).slice(0, LANES_SHOWN));
+  return list.filter((term) => keep.has(term));
+}
+
+$('lanes-toggle').addEventListener('click', () => {
+  showAll = !showAll;
+  render();
+});
 
 export function renderLanes() {
   const t = T();
   const now = Date.now();
-  const list = laneOrder();
+  const all = laneOrder();
+  const list = shownLanes(all);
   const box = $('lanes');
   const hours = $('hours');
   box.replaceChildren();
   hours.replaceChildren();
-  $('lanes-empty').hidden = list.length > 0;
-  if (list.length === 0) $('lanes-empty').textContent = t.lanesEmpty;
-  hours.parentElement.hidden = list.length === 0;
-  if (list.length === 0) return;
+  $('lanes-empty').hidden = all.length > 0;
+  if (all.length === 0) $('lanes-empty').textContent = t.lanesEmpty;
+  hours.parentElement.hidden = all.length === 0;
+  const folded = all.length > LANES_SHOWN;
+  $('lanes-more').hidden = !folded;
+  if (folded) {
+    const some = showAll ? '' : t.lanesSome(list.length, all.length);
+    if ($('lanes-some').textContent !== some) $('lanes-some').textContent = some;
+    const toggle = $('lanes-toggle');
+    toggle.textContent = showAll ? t.lanesFewer : t.lanesAll(all.length);
+    toggle.setAttribute('aria-expanded', showAll ? 'true' : 'false');
+  }
+  if (all.length === 0) return;
   // The window: from the hour before the first stretch (at least one hour, at most twelve) until now.
   let first = now;
-  for (const term of list) first = Math.min(first, lanes.get(term.id)?.[0]?.fromMs ?? term.sinceMs);
+  for (const term of list) first = Math.min(first, firstMs(term));
   const hour = 3600_000;
   const start = Math.max(now - 12 * hour, Math.min(now - hour, Math.floor(first / hour) * hour));
   const total = now - start;
@@ -30,11 +61,16 @@ export function renderLanes() {
   for (const term of list) {
     const segments = lanes.get(term.id) ?? [{ state: term.state, fromMs: term.sinceMs }];
     const track = el('div', { class: 'track', 'aria-hidden': 'true' });
+    const stretches = [];
     segments.forEach((seg, i) => {
       const from = Math.max(seg.fromMs, start);
-      const to = Math.min(now, segments[i + 1]?.fromMs ?? now);
+      const end = segments[i + 1]?.fromMs ?? null;
+      const to = Math.min(now, end ?? now);
       if (to <= from) return;
-      const bar = el('i', { class: `seg st-${seg.state}` });
+      // Each stretch says what it is in words (a tooltip for the mouse, a sentence for a screen reader), not by colour alone.
+      const words = end === null ? t.laneNow(stateName(seg.state), clock(seg.fromMs)) : t.laneStretch(stateName(seg.state), clock(seg.fromMs), clock(end));
+      stretches.push(words);
+      const bar = el('i', { class: `seg st-${seg.state}`, title: words });
       bar.style.left = pct(from);
       bar.style.width = `${(((to - from) / total) * 100).toFixed(3)}%`;
       track.append(bar);
@@ -43,14 +79,19 @@ export function renderLanes() {
     nowLine.style.left = '100%';
     track.append(nowLine);
     const last = segments.at(-1) ?? { state: term.state, fromMs: term.sinceMs };
-    const nameBtn = button(term.name, () => choose(term.id), { class: 'lane-name', tabIndex: -1, 'aria-hidden': 'true' });
+    const nameBtn = button(term.name, () => choose(term.id), { class: 'lane-name', tabIndex: -1, 'aria-hidden': 'true', title: term.name });
+    // For a screen reader: where it is now, then its last stretches, newest first.
+    const earlier = stretches.slice(0, -1).reverse();
+    const read = earlier.slice(0, STRETCHES_READ);
+    if (earlier.length > read.length) read.push(t.laneEarlier(earlier.length - read.length));
+    const spoken = [t.laneSr(term.name, stateName(last.state).toLowerCase(), clock(last.fromMs)), ...read].join('. ');
     box.append(
       el(
         'li',
         { class: `lane${term.id === ui.selected ? ' sel' : ''}`, 'aria-current': term.id === ui.selected ? 'true' : null },
         nameBtn,
         track,
-        el('span', { class: 'sr', text: t.laneSr(term.name, stateName(last.state).toLowerCase(), clock(last.fromMs)) }),
+        el('span', { class: 'sr', text: spoken }),
       ),
     );
   }

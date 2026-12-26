@@ -9,14 +9,14 @@
 // The code is split by view, in lib/: text (the words), state, dom (small helpers), api (talking to the server),
 // asks (what a terminal asks), chrome / lanes / list / detail (the parts of the page), render (draws them all),
 // open (the "open a terminal" form), words (what the four words mean), live (the event stream) and compare-host (the Compare view, in compare.js).
-import { $ } from './lib/dom.js';
+import { $, say } from './lib/dom.js';
 import { applyStatic } from './lib/chrome.js';
 import { renderLanes } from './lib/lanes.js';
 import { fillDialog, dialog } from './lib/open.js';
 import { render } from './lib/render.js';
 import { readSaved, save, ui, waitEls } from './lib/state.js';
 import { start } from './lib/live.js';
-import './lib/open.js';
+import { compare } from './lib/compare-host.js';
 import './lib/words.js';
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -34,6 +34,17 @@ $('theme').addEventListener('click', () => {
   ui.theme = ui.theme === 'dark' ? 'light' : 'dark';
   save('atalaya-theme', ui.theme);
   applyStatic();
+});
+
+$('notice-close').addEventListener('click', () => say(''));
+
+// "Skip to the terminals" goes to what is on screen: the list, the flow when there is no list, or the Compare view.
+$('skip').addEventListener('click', (event) => {
+  event.preventDefault();
+  const list = $('terminals-title');
+  const target = compare.isOpen() ? $('view-compare') : list.getClientRects().length > 0 ? list : $('detail');
+  target.focus();
+  target.scrollIntoView({ block: 'start' });
 });
 
 // Times and lanes move without any event.
