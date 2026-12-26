@@ -10,7 +10,8 @@
 
 The package (`atalaya-cc`) is **not published yet**: publishing needs the npm account of the owner.
 `.github/workflows/release.yml` is ready: when a tag `v*` is pushed it checks the tag matches `package.json`, runs
-`npm run verify` and `npm run check:pack`, and runs `npm publish --provenance --access public`.
+the checks of `npm run verify` (the secret scan as its own step, with the same pinned gitleaks action as CI) and
+`npm run check:pack`, and runs `npm publish --provenance --access public`.
 
 It only does that when the repository secret **`NPM_TOKEN`** exists (a granular npm token that can publish `atalaya-cc`).
 Without the secret the job writes a warning and stops: a tag never fails because of it. To turn it on, the owner creates the

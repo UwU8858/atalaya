@@ -45,9 +45,16 @@ jobs:
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
       - if: steps.gate.outputs.publish == 'yes'
         run: npm ci --ignore-scripts
+      # The same checks as `npm run verify`, with the secret scan as its own step: `npm run scan:secrets` needs the
+      # gitleaks program, which the runner does not have (it would fail the release every time).
       - name: Verify and check the package before it leaves
         if: steps.gate.outputs.publish == 'yes'
-        run: npm run verify && npm run check:pack
+        run: npm run typecheck && npm run lint && npm run test:coverage && npm run scan && npm run check:pack
+      - name: Secret scan (gitleaks)
+        if: steps.gate.outputs.publish == 'yes'
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Publish
         if: steps.gate.outputs.publish == 'yes'
         run: npm publish --provenance --access public

@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 
-# The newest Node is in the matrix too ("engines" is >=24, so a new major must keep working).
+# The newest Node is in the matrix too ("engines" is >=24.11, so a new major must keep working).
 # Actions are pinned by commit (the comment says which release); Dependabot keeps them current.
 jobs:
   verify:

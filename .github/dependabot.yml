@@ -13,7 +13,9 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "deps"
-    # The project only takes versions that are at least 7 days old (see .npmrc); Dependabot follows its own rule.
+    # The project only takes versions that are at least 7 days old (see .npmrc), and Dependabot waits the same.
+    cooldown:
+      default-days: 7
     ignore:
       # typescript-eslint (the linter's parser) declares support for TypeScript below 7 only, so `npm ci` cannot resolve
       # TypeScript 7 (seen in PR 5). Take it when typescript-eslint supports it.

@@ -32,6 +32,22 @@ describe('packaging', () => {
     assert.match(guard, /client\.js/);
   });
 
+  it('the release workflow can pass: it does not call a program its runner lacks, and still scans for secrets', () => {
+    const release = read('.github/workflows/release.yml');
+    // `npm run verify` ends in `scan:secrets`, which fails in CI without the gitleaks program: a tag would never publish.
+    assert.match(pkg.scripts.verify ?? '', /scan:secrets/);
+    assert.doesNotMatch(release, /^\s*run:.*npm run (?:verify|scan:secrets)/m);
+    for (const step of ['typecheck', 'lint', 'test:coverage', 'scan', 'check:pack']) assert.match(release, new RegExp(`npm run ${step}(?![:\\w])`), step);
+    const pin = /gitleaks\/gitleaks-action@[0-9a-f]{40}/;
+    assert.equal(pin.exec(release)?.[0], pin.exec(read('.github/workflows/ci.yml'))?.[0], 'the same pinned scan as CI');
+    assert.ok(release.indexOf('gitleaks-action') < release.indexOf('npm publish'), 'the scan runs before anything is published');
+  });
+
+  it('Dependabot waits 7 days too, like .npmrc', () => {
+    assert.match(read('.npmrc'), /^min-release-age=7$/m);
+    assert.match(read('.github/dependabot.yml'), /package-ecosystem: npm[\s\S]*cooldown:\n\s+default-days: 7\n/);
+  });
+
   it('the compiled plugin is build output, not source', () => {
     assert.match(read('.gitignore'), /^plugin\/hooks\/\*\.js$/m);
     assert.match(read('tsconfig.plugin.json'), /plugin\/hooks\/client\.ts/);
