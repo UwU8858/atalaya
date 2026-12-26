@@ -1,6 +1,6 @@
 // The `atalaya` command: starts the server, prints the link and opens the browser.
 //   atalaya [--port <n>] [--demo] [--folder <dir>]... [--view-only] [--no-open] [--help] [--version]
-import { readFileSync, realpathSync } from 'node:fs';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { stateDirectory } from '../plugin/hooks/protocol.ts';
@@ -108,6 +108,14 @@ function readVersion(): string {
   }
 }
 
+function isFolder(folder: string): boolean {
+  try {
+    return statSync(folder).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 /** The real path of a file (through links), or the path itself when it cannot be resolved. */
 function realpathOr(file: string): string {
   try {
@@ -137,6 +145,11 @@ export async function main(argv: readonly string[]): Promise<number> {
   const dataDirFromEnv = !parsed.demo && envDir !== undefined && path.isAbsolute(envDir) ? envDir : undefined;
   if (parsed.ctDir !== null && !parsed.demo && findPlugin(homedir(), parsed.ctDir) === null) {
     console.error(`atalaya: --ct-dir ${parsed.ctDir} does not look like the critical-thinking plugin (scripts/offer.py is missing).`);
+    return 2;
+  }
+  // A folder that is not there would show an empty page with no reason given (a typo looks like "nothing is running").
+  if (parsed.onlyUnder !== null && !parsed.demo && !isFolder(parsed.onlyUnder)) {
+    console.error(`atalaya: --only-under ${parsed.onlyUnder} is not a folder that exists.`);
     return 2;
   }
   let server;

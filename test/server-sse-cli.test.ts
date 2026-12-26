@@ -1,6 +1,7 @@
 // Live state over server-sent events, demo data, and the command line.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -167,6 +168,20 @@ describe('command line', () => {
     assert.equal((parseArgs(['--only-under', '/tmp/x']) as { onlyUnder: string }).onlyUnder, '/tmp/x');
     assert.equal((parseArgs(['--only-under=/tmp/y']) as { onlyUnder: string }).onlyUnder, '/tmp/y');
     for (const argv of [['--only-under'], ['--only-under', 'relative/dir'], ['--only-under=']]) assert.ok('error' in parseArgs(argv), argv.join(' '));
+  });
+
+  it('--only-under with a folder that does not exist (or a file) stops with a clear sentence, instead of an empty page', async () => {
+    const bin = path.resolve(import.meta.dirname, '..', 'bin', 'atalaya.js');
+    for (const folder of ['/atalaya-test/no-such-folder', bin]) {
+      const child = spawn(process.execPath, [bin, '--only-under', folder, '--no-open', '--port', '0'], { stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: process.env.PATH ?? '' } });
+      let err = '';
+      child.stderr.on('data', (chunk: Buffer) => (err += chunk.toString('utf8')));
+      const timer = setTimeout(() => child.kill(), 10_000);
+      const [code] = (await once(child, 'exit')) as [number | null];
+      clearTimeout(timer);
+      assert.equal(code, 2, folder);
+      assert.match(err, /--only-under .* is not a folder that exists\./);
+    }
   });
 
   it('rejects a bad port and unknown options', () => {
