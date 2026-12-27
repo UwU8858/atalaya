@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { isTruncated, maskSecrets, sanitize, sanitizeChecked } from '../src/util/sanitize.ts';
+import { maskSecrets, sanitize, sanitizeChecked } from '../src/util/sanitize.ts';
 
 // Fake secrets are built at runtime from pieces so the repository holds no key-looking literals.
 const fakeAnthropicKey = 'sk-' + 'ant-' + 'x'.repeat(20);
@@ -148,9 +148,64 @@ describe('sanitize', () => {
   });
 });
 
-describe('isTruncated', () => {
-  test('is true only above the maximum', () => {
-    assert.equal(isTruncated('abc', 3), false);
-    assert.equal(isTruncated('abcd', 3), true);
+describe('maskSecrets: a password as its own word, a short one, an address with no user', () => {
+  // Built from pieces, like the keys above.
+  const pass = 'hunter' + '2pass';
+  const hidden = (text: string): void => {
+    const out = maskSecrets(text);
+    assert.ok(!out.includes(pass), `still in sight: ${out}`);
+    assert.ok(out.includes('[hidden]'), out);
+  };
+
+  test('sshpass -p, docker login -p and redis-cli -a', () => {
+    hidden(`sshpass -p ${pass} ssh deploy@host.example.test`);
+    hidden(`docker login -u ana -p ${pass} registry.example.test`);
+    hidden(`podman login -u ana -p ${pass}`);
+    hidden(`redis-cli -h cache.example.test -a ${pass} ping`);
+    assert.equal(maskSecrets(`sshpass -p ${pass} ssh host`), 'sshpass -p [hidden] ssh host');
+  });
+
+  test('an address whose user is empty', () => {
+    assert.equal(maskSecrets(`redis://:${pass}@cache.example.test:6379`), 'redis://:[hidden]@cache.example.test:6379');
+  });
+
+  test('a setting given as two words', () => {
+    hidden(`aws configure set aws_secret_access_key ${pass}`);
+    hidden(`npm config set //registry.example.test/:_authToken ${pass}`);
+  });
+
+  test('a short password after its name', () => {
+    assert.equal(maskSecrets('PGPASSWORD=admin psql -h db'), 'PGPASSWORD=[hidden] psql -h db');
+    assert.equal(maskSecrets('password=1234'), 'password=[hidden]');
+    assert.equal(maskSecrets('db_pass: abc'), 'db_pass: [hidden]');
+    assert.equal(maskSecrets('MYSQL_PWD=abc mysqldump x'), 'MYSQL_PWD=[hidden] mysqldump x');
+  });
+
+  test('everyday commands that only look alike stay as they are', () => {
+    for (const plain of [
+      'ssh -p 2222 host.example.test',
+      'docker run -p 8080:80 site',
+      'mkdir -p a/b && docker login registry.example.test',
+      'cp -a src dst',
+      'git config set user.name ana',
+      'npm config set registry https://registry.example.test',
+      'password: null',
+      '"password": ""',
+      'PWD=/tmp ls',
+      'pwd: /srv',
+      'cd "$OLDPWD"',
+      'max_tokens=4096',
+    ]) {
+      assert.equal(maskSecrets(plain), plain);
+    }
+  });
+
+  test('the new shapes take time in proportion to the text', () => {
+    const hostile = [`sshpass ${'a '.repeat(80_000)}-p`, 'docker login '.repeat(20_000), 'config set '.repeat(20_000), `redis-cli${' -a'.repeat(60_000)}`, '://:'.repeat(50_000), 'PWD='.repeat(50_000), `${'pass_'.repeat(40_000)}=`];
+    for (const text of hostile) {
+      const started = performance.now();
+      maskSecrets(text);
+      assert.ok(performance.now() - started < 3_000, `${text.slice(0, 20)} took too long`);
+    }
   });
 });

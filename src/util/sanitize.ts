@@ -9,10 +9,19 @@ const CONTROL_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g;
 /** Invisible, bidirectional and "tag" characters: the list lives in the protocol file, shared with the hook. */
 const INVISIBLE_CHARS = new RegExp(`[${INVISIBLE_CLASS}]`, 'gu');
 
+const HIDDEN = '[hidden]';
+
 /** A word that names a secret, as one part of a name: `password`, `db_password`, `client-secret`, `x-api-key`. */
 const SECRET_WORD = '(?:pass(?:word|wd|phrase)|pwd|contraseña|token(?!s)|secret|api[_-]?key|apikey|access[_-]?key|private[_-]?key|clave|credentials?)';
 /** The value of a secret: everything inside the quotes when it is quoted, else up to the next space. */
 const SECRET_VALUE = `(?:"[^"\\n]{4,400}"|'[^'\\n]{4,400}'|[^\\s"']{6,400})`;
+/** What an earlier pattern already hid is not hidden again (the second time would take the text after it too). */
+const NOT_HIDDEN = '(?!\\[hidden\\])';
+/**
+ * The same, also when it is short (`PGPASSWORD=admin`, `password=1234`): after a name that says "password". Words that are
+ * not a value (`password: null`) stay.
+ */
+const SHORT_SECRET_VALUE = `(?!(?:null|none|true|false|undefined|yes|no)\\b)(?:"[^"\\n]{1,400}"|'[^'\\n]{1,400}'|[^\\s"']{3,400})`;
 
 /**
  * Common shapes of keys and secrets. A pattern with a capture group keeps that prefix
@@ -42,22 +51,29 @@ const SECRET_PATTERNS: readonly RegExp[] = [
   /(\bBearer\s{1,20})[A-Za-z0-9._~+/=-]{12,}/gi,
   // An Authorization header of any scheme: `Authorization: Basic dXNlcjpjbGF2ZQ==`.
   /(\bAuthorization["']?\s{0,20}[:=]\s{0,20}["']?(?:[A-Za-z]{1,20}\s{1,20})?)[^\s"']{8,}/gi,
-  // The password inside an address: `postgres://user:password@host`.
-  /((?<![A-Za-z0-9+.-])[A-Za-z][A-Za-z0-9+.-]{0,30}:\/\/[^\s/:@]{1,200}:)[^\s/@]{1,400}(?=@)/g,
+  // The password inside an address: `postgres://user:password@host`, also with no user (`redis://:password@host`).
+  /((?<![A-Za-z0-9+.-])[A-Za-z][A-Za-z0-9+.-]{0,30}:\/\/[^\s/:@]{0,200}:)[^\s/@]{1,400}(?=@)/g,
   // `curl -u user:password`.
   /((?:^|\s)(?:-u|--user)(?:=|\s{1,20})["']?[^\s:"']{1,200}:)[^\s"']{1,400}/g,
   // `mysql -pPASSWORD` (also mysqldump, mysqladmin, mariadb).
   /(\b(?:mysql|mysqldump|mysqladmin|mariadb)\b[^\n|;&]{0,200}?\s-p)[^\s-][^\s]{0,400}/g,
+  // Programs whose short option takes the password as the next word: `sshpass -p secret`, `docker login -u me -p secret`,
+  // `redis-cli -a secret`.
+  /(\b(?:sshpass|docker\s{1,20}login|podman\s{1,20}login|redis-cli)\b[^\n|;&]{0,200}?\s(?:-p|-a)\s{1,20}["']?)[^\s"'-][^\s"']{0,400}/g,
+  // A setting given as two words: `aws configure set aws_secret_access_key VALUE`, `npm config set //host/:_authToken VALUE`.
+  /(\bconfig(?:ure)?\s{1,20}set\s{1,20}[^\s=]{0,200}?(?:secret|token|password|passwd|api[_-]?key|access[_-]?key)[^\s=]{0,100}\s{1,20}["']?)[^\s"']{1,400}/gi,
   // An option that takes the secret as the next word: `--password hunter2`, `--api-key abc`.
   new RegExp(`(--(?:[A-Za-z0-9]{1,40}-){0,6}${SECRET_WORD}(?:-[A-Za-z0-9]{1,40}){0,6}\\s{1,20})${SECRET_VALUE.replace('{6,400}', '{3,400}')}`, 'gi'),
   // `name = value` and `name: value`, where one part of the name is a secret word: password=, DB_PASSWORD=, client_secret:,
   // "password": "...". Includes the Spanish words "contraseña" and "clave" because transcripts can be in either language.
-  new RegExp(`((?<![A-Za-z0-9_.-])(?:[A-Za-z0-9]{1,40}[_.-]{1,3}){0,6}(?:${SECRET_WORD}|pass)(?:[_-]{1,3}[A-Za-z0-9]{1,40}){0,6}["']?\\s{0,20}[:=]\\s{0,20})${SECRET_VALUE}`, 'gi'),
-  // Environment names where the word is glued to the rest: PGPASSWORD=, MYSQL_PWD=, AWS_SECRET_ACCESS_KEY=.
-  new RegExp(`((?<![A-Za-z0-9_])[A-Z0-9_]{0,60}(?:PASSWORD|PASSWD|PWD|SECRET|TOKEN(?!S)|APIKEY|API_KEY)[A-Z0-9_]{0,60}\\s{0,20}[:=]\\s{0,20})${SECRET_VALUE}`, 'g'),
+  // A password is often short: `password=1234`, `db_pass: abc`.
+  new RegExp(`((?<![A-Za-z0-9_.-])(?:[A-Za-z0-9]{1,40}[_.-]{1,3}){0,6}(?:pass(?:word|wd|phrase)?|contraseña)(?:[_-]{1,3}[A-Za-z0-9]{1,40}){0,6}["']?\\s{0,20}[:=]\\s{0,20})${SHORT_SECRET_VALUE}`, 'gi'),
+  new RegExp(`((?<![A-Za-z0-9_.-])(?:[A-Za-z0-9]{1,40}[_.-]{1,3}){0,6}(?:${SECRET_WORD}|pass)(?:[_-]{1,3}[A-Za-z0-9]{1,40}){0,6}["']?\\s{0,20}[:=]\\s{0,20})${NOT_HIDDEN}${SECRET_VALUE}`, 'gi'),
+  // Environment names where the word is glued to the rest: PGPASSWORD=, MYSQL_PWD=, AWS_SECRET_ACCESS_KEY=. The value may
+  // be short. (PWD and OLDPWD alone are the shell's working folder, not a password.)
+  new RegExp(`((?<![A-Za-z0-9_])(?!(?:OLD)?PWD\\b)[A-Z0-9_]{0,60}(?:PASSWORD|PASSWD|PWD|SECRET|TOKEN(?!S)|APIKEY|API_KEY)[A-Z0-9_]{0,60}\\s{0,20}[:=]\\s{0,20})${NOT_HIDDEN}${SHORT_SECRET_VALUE}`, 'g'),
 ];
 
-const HIDDEN = '[hidden]';
 
 export function maskSecrets(text: string): string {
   let output = text;
