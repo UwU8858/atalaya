@@ -39,7 +39,8 @@ Object.assign(env, {
   PLAYWRIGHT_BROWSERS_PATH: browsersPath,
 });
 
-const args = ['--test'];
+// A test that hangs fails on its own instead of holding the whole run (a browser test does more, and waits more).
+const args = ['--test', `--test-timeout=${String(browser ? 300_000 : 120_000)}`];
 if (browser) args.push('--test-concurrency=1');
 if (coverage) {
   args.push('--experimental-test-coverage', `--test-coverage-lines=${String(MIN_COVERAGE.lines)}`, `--test-coverage-branches=${String(MIN_COVERAGE.branches)}`, `--test-coverage-functions=${String(MIN_COVERAGE.functions)}`, '--test-coverage-exclude=test/**', '--test-coverage-exclude=web/**', '--test-coverage-exclude=scripts/**', '--test-coverage-exclude=dist/**', '--test-coverage-exclude=bin/**');

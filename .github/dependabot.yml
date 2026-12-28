@@ -6,6 +6,9 @@ updates:
       interval: weekly
     commit-message:
       prefix: "ci"
+    # The same wait as for npm: an action version must be a week old before it is proposed.
+    cooldown:
+      default-days: 7
   - package-ecosystem: npm
     directory: /
     schedule:

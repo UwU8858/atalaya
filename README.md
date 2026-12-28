@@ -35,6 +35,8 @@ would do.
 ```sh
 npm start                              # every Claude Code terminal of this computer
 npm start -- --only-under /some/folder # only the ones started under that folder
+npm start -- --view-only               # only watch: no answering and no opening terminals
+npm start -- --help                    # every option
 ```
 
 You get **the lanes of your day** (what each terminal did and when), **a card per terminal**, and **the flow** of the chosen one:

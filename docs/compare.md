@@ -6,6 +6,8 @@ result. It needs critical-thinking 0.3.0 or newer; the reputation below needs 0.
 
 ![Compare: one column per option, Claude alone first, with the rows lined up](images/atalaya-compare.png)
 
+<img src="images/atalaya-compare-phone.png" alt="Compare on a phone in dark theme: one column at a time, with buttons to move between them" width="30%">
+
 ## What is an offer, and who makes it?
 
 An **offer** is a proposal written by the critical-thinking plugin, not by you and not by Atalaya: while you work, the plugin
@@ -74,8 +76,8 @@ understands the file does. Atalaya ignores fields it does not know and tolerates
 ## Options
 
 ```sh
-atalaya --ct-dir /path/to/critical-thinking-claude   # default: the plugin installed in ~/.claude/plugins
-atalaya --compare-budget-per-run 0.5                 # each run stops at $0.50 (default 0.25)
+npm start -- --ct-dir /path/to/critical-thinking-claude   # default: the plugin installed in ~/.claude/plugins
+npm start -- --compare-budget-per-run 0.5                 # each run stops at $0.50 (default 0.25)
 ```
 
 The cap is shown in the confirmation ("Each run stops at $0.25") and handed to the plugin as `--budget-per-run`, which needs

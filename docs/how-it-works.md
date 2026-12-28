@@ -50,7 +50,7 @@ with `--bg` still reads the plugin.
 ## Opening a terminal
 
 ```sh
-atalaya --folder /some/projects --folder /other/place
+npm start -- --folder /some/projects --folder /other/place
 ```
 
 Only inside the folders you list. The page sends an opaque folder id and, optionally, a relative sub-folder; Atalaya resolves
