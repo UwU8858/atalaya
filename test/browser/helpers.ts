@@ -69,6 +69,10 @@ export interface OpenOptions {
   readonly height?: number;
   readonly dark?: boolean;
   readonly locale?: string;
+  /** A phone: a finger instead of a mouse pointer (`pointer: coarse`). */
+  readonly touch?: boolean;
+  /** Keep the page's own motion (the tests turn it off by default). */
+  readonly motion?: boolean;
   /** Replace the page's EventSource with one the test drives: `emit(page, 'wait', {...})`, `failStream(page)`. */
   readonly fakeEvents?: boolean;
   /** Change the first state the page loads (for example to say it is not the demo, so it really sends answers). */
@@ -106,7 +110,8 @@ export async function open(browser: Browser, demo: Demo, options: OpenOptions = 
     viewport: { width: options.width ?? 1440, height: options.height ?? 900 },
     colorScheme: options.dark === true ? 'dark' : 'light',
     locale: options.locale ?? 'en-US',
-    reducedMotion: 'reduce',
+    reducedMotion: options.motion === true ? 'no-preference' : 'reduce',
+    ...(options.touch === true ? { hasTouch: true, isMobile: true } : {}),
   });
   const page = await context.newPage();
   const problems: string[] = [];

@@ -1,7 +1,7 @@
 // @ts-check
 /** @typedef {import('../../src/shared/waits.ts').WaitView} WaitViewT */
-import { answered, waitEls, T, ui } from './state.js';
-import { el, button, errorText, terminalName, say } from './dom.js';
+import { answered, terminals, waitEls, T, ui } from './state.js';
+import { el, button, errorText, terminalName, say, announce } from './dom.js';
 import { send } from './api.js';
 import { render } from './render.js';
 
@@ -27,7 +27,7 @@ export async function answer(wait, payload) {
     return say(T().sent);
   }
   if (result.status === 409 || result.status === 404) return say(T().already);
-  say(errorText(result, T().sendFailed));
+  say(errorText(result, T().sendFailed), 'error');
 }
 
 function permissionTitle(wait) {
@@ -43,33 +43,48 @@ function permissionTitle(wait) {
   return p.other(wait.tool);
 }
 
-/** A "more" area (reason, changes, other answer) that opens under the buttons. */
+/**
+ * A "more" area (reason, changes, other answer) that opens under the buttons. Its button says whether it is open
+ * (aria-expanded) and which area it opens; Escape or "Cancel" close it and take the keyboard back to that button.
+ */
 function moreArea(wait, key, labelText, sendLabel, onSend, multiline = true) {
   const id = `${key}-${wait.id}`;
   // The field's own key: the button that opens this area is `id` (two controls with one key would swap focus on a redraw).
   const field = multiline
     ? el('textarea', { id, k: `${id}-text`, rows: 2, maxLength: TEXT_MAX })
     : el('input', { id, k: `${id}-text`, type: 'text', maxLength: TEXT_MAX, autocomplete: 'off' });
+  // A field marked as wrong (nothing written) loses the mark as soon as something is typed.
+  field.addEventListener('input', () => field.removeAttribute('aria-invalid'));
+  /** @type {HTMLButtonElement | null} */
+  let opener = null;
+  const setOpen = (open) => {
+    box.hidden = !open;
+    opener?.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) field.focus();
+  };
+  const close = () => {
+    setOpen(false);
+    opener?.focus();
+  };
   const box = el(
     'div',
-    { class: 'more', hidden: true },
+    { class: 'more', id: `${id}-area`, hidden: true },
     el('label', { for: id, text: labelText }),
     field,
-    el(
-      'div',
-      { class: 'acts' },
-      button(sendLabel, () => onSend(field.value.trim(), field), { class: 'btn prim', k: `${id}-send` }),
-      button(T().cancel, () => {
-        box.hidden = true;
-        box.previousElementSibling?.querySelector('[data-opens]')?.focus();
-      }, { k: `${id}-cancel` }),
-    ),
+    el('div', { class: 'acts' }, button(sendLabel, () => onSend(field.value.trim(), field), { class: 'btn prim', k: `${id}-send` }), button(T().cancel, close, { k: `${id}-cancel` })),
   );
-  const toggle = () => {
-    box.hidden = !box.hidden;
-    if (!box.hidden) field.focus();
+  box.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+  });
+  /** The button that opens and closes the area. */
+  const openerButton = (text, props) => {
+    opener = button(text, () => setOpen(box.hidden), { ...props, 'data-opens': '', 'aria-expanded': 'false', 'aria-controls': `${id}-area` });
+    return opener;
   };
-  return { box, toggle };
+  return { box, openerButton };
 }
 
 /**
@@ -82,8 +97,8 @@ function moreArea(wait, key, labelText, sendLabel, onSend, multiline = true) {
 function readBox(wait, allow) {
   const t = T();
   const text = wait.detail ?? wait.summary;
-  const code = el('code', { class: 'ask-text', text });
-  const note = el('p', { class: 'note long-note', k: `long-${wait.id}`, hidden: true });
+  const code = el('code', { class: 'ask-text', k: `req-${wait.id}`, text });
+  const note = el('p', { class: 'note long-note', id: `long-${wait.id}`, k: `long-${wait.id}`, hidden: true });
   const open = () => {
     code.classList.add('open');
   };
@@ -93,7 +108,11 @@ function readBox(wait, allow) {
   }
   const showAll = button(t.showAll, open, { class: 'btn small', k: `showall-${wait.id}`, 'aria-label': t.forTerminal(t.showAll, terminalName(wait.terminalId)) });
   note.append(t.longRequest(text.split('\n').length), ' ', showAll);
-  if (allow !== null) allow.disabled = true;
+  if (allow !== null) {
+    allow.disabled = true;
+    // While it is off, the button says why (the note), and says so again when it turns on.
+    allow.setAttribute('aria-describedby', note.id);
+  }
   let seen = false;
   // Asked whenever the box changes size (it first gets one when the card is drawn) and whenever it is scrolled.
   const check = () => {
@@ -112,7 +131,11 @@ function readBox(wait, allow) {
     code.removeEventListener('scroll', check);
     const fromNote = note.contains(document.activeElement);
     note.hidden = true;
-    if (allow !== null) allow.disabled = false;
+    if (allow !== null) {
+      allow.disabled = false;
+      allow.removeAttribute('aria-describedby');
+      announce(t.allowOn(t.allowOnce, terminalName(wait.terminalId)));
+    }
     if (fromNote) (allow ?? code).focus({ preventScroll: true });
   };
   const watcher = new ResizeObserver(check);
@@ -145,7 +168,7 @@ function waitBlock(wait) {
   } else if (wait.kind === 'plan') {
     box.append(el('p', { class: 'ask-title', text: t.plan }), el('code', { text: wait.summary }));
     if (wait.detail && wait.detail !== wait.summary) {
-      box.append(el('details', {}, el('summary', { text: t.readPlan, k: `plan-${wait.id}` }), el('pre', { text: wait.detail, tabindex: '0', role: 'group', 'aria-label': t.planLabel })));
+      box.append(el('details', {}, el('summary', { text: t.readPlan, k: `plan-${wait.id}` }), el('pre', { text: wait.detail, k: `plantext-${wait.id}`, tabindex: '0', role: 'group', 'aria-label': t.planLabel })));
     }
   } else {
     const qs = wait.questions ?? [];
@@ -163,6 +186,7 @@ function waitBlock(wait) {
 
   if (wait.kind === 'permission') {
     const deny = moreArea(wait, 'deny', t.denyReason, t.sendDenial, (message) => void answer(wait, message ? { decision: 'deny', message } : { decision: 'deny' }));
+    const denyButton = deny.openerButton(t.deny, { k: `deny-${wait.id}`, 'aria-label': label(t.deny) });
     if (allow === null) ask.append(el('p', { class: 'note', text: t.partialNote }));
     else if (longNote !== null) ask.append(longNote);
     ask.append(
@@ -170,14 +194,15 @@ function waitBlock(wait) {
         'div',
         { class: 'acts' },
         ...(allow === null ? [] : [allow]),
-        button(t.deny, deny.toggle, { k: `deny-${wait.id}`, 'aria-label': label(t.deny), 'data-opens': '' }),
+        denyButton,
       ),
       deny.box,
     );
   } else if (wait.kind === 'plan') {
     const change = moreArea(wait, 'change', t.changesLabel, t.sendChanges, (message, field) => {
       if (message !== '') return void answer(wait, { decision: 'change_plan', message });
-      say(t.errors.message_needed);
+      field.setAttribute('aria-invalid', 'true');
+      say(t.errors.message_needed, 'error');
       field.focus();
     });
     // A plan whose end the page could not show is not approved here; one with something hidden says so.
@@ -189,21 +214,27 @@ function waitBlock(wait) {
         'div',
         { class: 'acts' },
         ...(canApprove ? [button(t.approvePlan, () => void answer(wait, { decision: 'approve_plan' }), { class: 'btn prim', k: `approve-${wait.id}`, 'aria-label': label(t.approvePlan) })] : []),
-        button(t.askChanges, change.toggle, { k: `change-${wait.id}`, 'aria-label': label(t.askChanges), 'data-opens': '' }),
+        change.openerButton(t.askChanges, { k: `change-${wait.id}`, 'aria-label': label(t.askChanges) }),
       ),
       change.box,
     );
-  } else ask.append(...questionControls(wait, label));
+  } else if (wait.partial || !(wait.accepts ?? []).includes('answer')) {
+    // Questions the page cannot answer (two with the same words): no form to fill in for nothing, but where to answer.
+    const term = terminals.get(wait.terminalId);
+    ask.append(el('p', { class: 'note', k: `no-answer-${wait.id}`, text: t.errors.wrong_answer }), ...(term === undefined ? [] : [attachRow(term)]));
+  } else ask.append(...questionControls(wait, who));
   return ask;
 }
 
 // A question is answered by POSITION: which option of which question, or free text. The page never sends the words of
 // a question or an option back, because what it has are the words cleaned for the screen (cut, masked), which may not
 // be the ones the terminal asked with. The server puts the terminal's own words in.
-function questionControls(wait, label) {
+function questionControls(wait, who) {
   const t = T();
   const qs = wait.questions ?? [];
   const first = qs[0];
+  // A question with more options than the page lists says how many it does not list.
+  const notListed = (q, qi) => (q.moreOptions > 0 ? el('p', { class: 'note', k: `more-options-${wait.id}-${qi}`, text: t.moreOptions(q.moreOptions) }) : null);
   // One question with one choice: each option is a button, as in the terminal.
   if (qs.length === 1 && first !== undefined && !first.multiSelect) {
     const other = moreArea(wait, 'other', t.otherLabel, t.sendAnswer, (text) => {
@@ -213,19 +244,20 @@ function questionControls(wait, label) {
       el(
         'div',
         { class: 'acts' },
-        first.options.map((option, i) => {
-          // The name of the button says which terminal it answers; its description is read after it.
-          const describes = option.description ? `optd-${wait.id}-${i}` : null;
-          return button(
-            [el('span', { text: option.label }), option.description ? el('small', { id: describes, text: option.description }) : null],
+        first.options.map((option, i) =>
+          // Its name is what everybody sees (the option and its description), then which terminal it answers: a name that
+          // starts with the visible words is what voice control needs.
+          button(
+            [el('span', { text: option.label }), option.description ? el('small', { text: option.description }) : null, el('span', { class: 'sr', text: ` (${who})` })],
             () => void answer(wait, { decision: 'answer', picks: [{ options: [i] }] }),
-            { class: 'btn opt', k: `opt-${wait.id}-${i}`, 'aria-label': label(option.label), 'aria-describedby': describes },
-          );
-        }),
-        button(t.otherAnswer, other.toggle, { class: 'btn quiet', k: `other-${wait.id}`, 'aria-label': label(t.otherAnswer), 'data-opens': '' }),
+            { class: 'btn opt', k: `opt-${wait.id}-${i}` },
+          ),
+        ),
+        other.openerButton(t.otherAnswer, { class: 'btn quiet', k: `other-${wait.id}`, 'aria-label': t.forTerminal(t.otherAnswer, who) }),
       ),
+      notListed(first, 0),
       other.box,
-    ];
+    ].filter((node) => node !== null);
   }
   // Several questions, or several choices: a small form.
   const inputs = [];
@@ -242,6 +274,7 @@ function questionControls(wait, label) {
       {},
       el('legend', { text: q.question }),
       picks.map((p) => p.row),
+      notListed(q, qi),
       el('div', { class: 'more' }, el('label', { for: otherId, text: t.otherLabel }), other),
     );
   });
@@ -252,13 +285,13 @@ function questionControls(wait, label) {
       const missing = picks.findIndex((pick) => pick.text === '' && pick.options.length === 0);
       if (missing >= 0) {
         // Said here, in the language of the page, and the keyboard goes to the question that has no answer.
-        say(t.errors.invalid_answers);
+        say(t.errors.invalid_answers, 'error');
         (inputs[missing]?.picks[0] ?? inputs[missing]?.other)?.focus();
         return;
       }
       void answer(wait, { decision: 'answer', picks: picks.map((pick) => (pick.text !== '' ? { text: pick.text } : { options: pick.options })) });
     },
-    { class: 'btn prim', k: `send-${wait.id}`, 'aria-label': label(t.sendAnswers) },
+    { class: 'btn prim', k: `send-${wait.id}`, 'aria-label': t.forTerminal(t.sendAnswers, who) },
   );
   return [el('div', { class: 'more' }, sets), el('div', { class: 'acts' }, sendAll)];
 }
@@ -278,7 +311,8 @@ function refreshWait(id) {
 }
 
 export function attachRow(t) {
-  const command = `claude attach ${t.id.slice(0, 8)}`;
+  // A session id is long: Claude Code takes its first 8 characters. Any other id (the demo's) is said whole.
+  const command = `claude attach ${/^[0-9a-f]{8}-/i.test(t.id) ? t.id.slice(0, 8) : t.id}`;
   return el(
     'div',
     { class: 'cmd-row' },
@@ -286,7 +320,7 @@ export function attachRow(t) {
     button(T().copy, () => {
       navigator.clipboard.writeText(command).then(
         () => say(T().copied),
-        () => say(T().copyFailed),
+        () => say(T().copyFailed, 'error'),
       );
     }, { class: 'btn quiet', k: `copy-${t.id}`, 'aria-label': T().copyCommand(t.name) }),
   );

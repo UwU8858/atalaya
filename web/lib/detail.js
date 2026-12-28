@@ -1,6 +1,6 @@
 // @ts-check
 import { terminals, flows, T, ui } from './state.js';
-import { $, el, clock, span, stateName } from './dom.js';
+import { $, el, clock, patch, span, stateName } from './dom.js';
 import { attachRow } from './asks.js';
 import { lastLineOf } from './list.js';
 
@@ -26,13 +26,14 @@ export function renderDetail() {
   const body = $('detail-body');
   const term = ui.selected === null ? undefined : terminals.get(ui.selected);
   if (term === undefined) {
-    body.replaceChildren(el('h2', { id: 'detail-title', class: 'sr', text: t.terminals }), el('p', { class: 'det-empty', text: terminals.size === 0 ? t.noTerminalsDetail : t.pickOne }));
+    // Its own name ("The flow"), not the one of the list next to it: two places called the same are hard to tell apart.
+    patch(body, [el('h2', { id: 'detail-title', class: 'sr', text: t.flowTitle }), el('p', { class: 'det-empty', text: terminals.size === 0 ? t.noTerminalsDetail : t.pickOne })]);
     return;
   }
   const head = el(
     'div',
     { class: 'det-head' },
-    el('h2', { id: 'detail-title', text: term.name }),
+    el('h2', { id: 'detail-title', text: term.name, dir: 'auto' }),
     el('span', { class: 'proj', text: t.branch(term.project, term.branch) }),
     el('span', { class: `pill ${term.state}`, text: stateName(term.state) }),
   );
@@ -57,21 +58,22 @@ export function renderDetail() {
       const live = n.state === 'working';
       if (n.kind === 'workflow') {
         const kids = el('ul', { class: 'kids' });
-        const walk = (parentId, depth) => {
+        // Each level is drawn further in (up to five), and a screen reader is told whose agent it is.
+        const walk = (parentId, depth, parentLabel) => {
           for (const k of (children.get(parentId) ?? []).sort(byStart)) {
-            kids.append(
-              el(
-                'li',
-                { class: `kid${depth > 0 ? ' nested' : ''}` },
-                el('span', { class: 'kid-name', text: k.label }),
+            const item = el(
+              'li',
+              { class: `kid${depth > 0 ? ' nested' : ''}` },
+              el('span', { class: 'kid-name' }, k.label, depth > 0 ? el('span', { class: 'sr', text: `, ${t.under(parentLabel)}` }) : null),
                 el('span', { class: `kid-state s-${k.state}`, text: nodeState(k) }),
                 k.lastLine ? el('span', { class: 'kid-text', text: k.lastLine }) : null,
-              ),
             );
-            walk(k.id, depth + 1);
+            if (depth > 0) item.style.setProperty('--depth', String(Math.min(depth, 5)));
+            kids.append(item);
+            walk(k.id, depth + 1, k.label);
           }
         };
-        walk(n.id, 0);
+        walk(n.id, 0, n.label);
         const count = kids.children.length;
         timeline.append(
           eventRow(
@@ -99,5 +101,5 @@ export function renderDetail() {
     parts.push(timeline);
   }
   if (term.state !== 'stopped' && term.state !== 'waits_in_terminal') parts.push(el('div', { class: 'det-foot' }, el('p', { text: t.attachHint }), attachRow(term)));
-  body.replaceChildren(...parts);
+  patch(body, parts);
 }

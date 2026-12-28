@@ -299,9 +299,22 @@ describe('the "Open a terminal" form', () => {
     withReal({ patchState: (s) => ({ ...REAL(s), can: { answer: true, open: false } }) }, async ({ page }) => {
       await page.click('#open-btn');
       await page.waitForSelector('#open-dialog[open]');
-      assert.match(await page.locator('#open-intro').innerText(), /Opening terminals is off in this run[\s\S]*atalaya --folder/);
+      const intro = await page.locator('#open-intro').innerText();
+      assert.match(intro, /Opening terminals is off in this run[\s\S]*--folder \/path/);
+      // The command itself is not named: the README starts Atalaya with `npm start --`, and there is no `atalaya` to type.
+      assert.doesNotMatch(intro, /atalaya --folder|the atalaya command/);
       assert.equal(await page.locator('#open-submit').isHidden(), true);
       assert.equal((await page.locator('#open-cancel').innerText()).trim(), 'Close');
+      await page.keyboard.press('Escape');
+    }));
+
+  it('a run that only watches says THAT is why, not that folders are missing', () =>
+    withReal({ patchState: (s) => ({ ...REAL(s), can: { answer: false, open: false } }) }, async ({ page }) => {
+      await page.click('#open-btn');
+      await page.waitForSelector('#open-dialog[open]');
+      const intro = await page.locator('#open-intro').innerText();
+      assert.match(intro, /only watches[\s\S]*--view-only/);
+      assert.doesNotMatch(intro, /--folder/);
       await page.keyboard.press('Escape');
     }));
 
@@ -313,6 +326,20 @@ describe('the "Open a terminal" form', () => {
       await page.click('#open-submit');
       await page.waitForSelector('#open-dialog:not([open])', { state: 'attached' });
       assert.match(await page.locator('#notice').innerText(), /Demo: nothing was opened\. A real run would start fix-login in demo-projects\/web\./);
+      // A sub-folder a real run refuses is refused by the demo too (it used to say "a real run would start it in demo-projects/../../etc").
+      await fill(page, 'fix-login', 'Fix it', '../../etc');
+      await page.click('#open-submit');
+      await page.waitForFunction(() => /not valid/.test(document.getElementById('open-error')?.textContent ?? ''));
+      assert.equal(await page.locator('#open-dialog').evaluate((d) => (d as HTMLDialogElement).open), true);
+      await page.keyboard.press('Escape');
+      // Each terminal of the demo has its own command to attach (the five used to read "claude attach demo-000").
+      const commands: string[] = [];
+      for (const id of ['demo-0004', 'demo-0005']) {
+        await page.locator(`[data-k="pick-${id}"]`).click();
+        await page.waitForFunction((k) => document.querySelector(`[data-k="${k}"]`)?.getAttribute('aria-current') === 'true', `pick-${id}`);
+        commands.push(await page.locator('#detail .cmd-row .cmd').innerText());
+      }
+      assert.deepEqual(commands, ['claude attach demo-0004', 'claude attach demo-0005']);
       assert.deepEqual(problems, []);
     } finally {
       await context.close();

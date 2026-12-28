@@ -1,6 +1,6 @@
 // @ts-check
 import { COMPACT, RANK, WAITING, terminals, flows, notices, waits, waitEls, T, ui } from './state.js';
-import { $, el, ago, stateName } from './dom.js';
+import { $, el, ago, patch, say, slot, stateName } from './dom.js';
 import { waitElement, attachRow } from './asks.js';
 import { choose } from './render.js';
 
@@ -63,17 +63,20 @@ function baseCard(term) {
       class: 'pick',
       k: `pick-${term.id}`,
       'aria-current': isSel ? 'true' : null,
-      'aria-label': t.showFlow(`${term.name} (${term.project})`),
       on: { click: () => choose(term.id) },
     },
-    // The full words as a tooltip too: on a narrow screen a long name or project is cut.
-    el('span', { class: 'name', text: term.name, title: term.name }),
-    el('span', { class: 'proj', text: term.project, title: term.project || null }),
+    // The full words as a tooltip too: on a narrow screen a long name or project is cut. Its name for a screen reader
+    // starts with the words everybody sees (what voice control needs), then says what it does. `dir="auto"`: a name in
+    // Arabic or Hebrew is cut at its own end, not at its start.
+    el('span', { class: 'name', text: term.name, title: term.name, dir: 'auto' }),
+    ' ',
+    el('span', { class: 'proj', text: term.project, title: term.project || null, dir: 'auto' }),
+    el('span', { class: 'sr', text: t.showFlowTail }),
   );
   if (COMPACT.has(term.state) && own.length === 0) {
     return el(
       'li',
-      { class: `card compact${isSel ? ' sel' : ''}` },
+      { class: `card compact${isSel ? ' sel' : ''}`, 'data-id': term.id },
       el(
         'div',
         { class: 'row1' },
@@ -85,11 +88,15 @@ function baseCard(term) {
   }
   const item = el(
     'li',
-    { class: `card${isSel ? ' sel' : ''}${own.length > 0 || term.state === 'waits_in_terminal' ? ' has-ask' : ''}` },
+    { class: `card${isSel ? ' sel' : ''}${own.length > 0 || term.state === 'waits_in_terminal' ? ' has-ask' : ''}`, 'data-id': term.id },
     el('div', { class: 'row1' }, pick, el('span', { class: `pill ${term.state}`, text: stateName(term.state) })),
   );
   if (own.length > 0) {
-    for (const wait of own) item.append(waitElement(wait));
+    // The block itself is put in place by `patch`, without taking it out of the page (a long plan keeps where it was read).
+    for (const wait of own) {
+      waitElement(wait);
+      item.append(slot(wait.id));
+    }
     return item;
   }
   if (term.state === 'waits_in_terminal') {
@@ -113,13 +120,56 @@ function baseCard(term) {
   return item;
 }
 
+/** For this long after the cards moved, a click of a mouse that did not move since is not taken: it was aimed at what was there. */
+const MOVED_MS = 700;
+let movedAt = -Infinity;
+let pointerMovedAt = -Infinity;
+
+/** Where each card is on the page (not on the screen: scrolling the page is not the list moving). */
+function placesOf(list) {
+  return new Map([...list.children].map((card) => [/** @type {HTMLElement} */ (card).dataset.id, card.getBoundingClientRect().top + window.scrollY]));
+}
+
+// A card that leaves the top (its terminal was answered in its own window) moves the others up in the same instant: the
+// "Allow" of another terminal can land right under a pointer that was resting on a button. A click from that pointer, if
+// it has not moved since, is not taken; the page says why, and the next click is. A pointer that moved after the list did
+// was aimed at what is there now. The keyboard is never held back: it acts on the control it is on, wherever that went.
+document.addEventListener('pointermove', () => {
+  pointerMovedAt = Date.now();
+}, { passive: true, capture: true });
+$('terminals').addEventListener(
+  'click',
+  (event) => {
+    if (event.detail === 0 || Date.now() - movedAt > MOVED_MS || pointerMovedAt > movedAt) return;
+    if (!(event.target instanceof HTMLElement) || event.target.closest('button, input, label, summary') === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    say(T().listMoved);
+  },
+  true,
+);
+
 export function renderList() {
   const t = T();
   const list = $('terminals');
   const all = ordered();
   // Wait blocks whose wait closed are dropped; the others are reused (they keep what you typed).
   for (const id of waitEls.keys()) if (!waits.has(id)) waitEls.delete(id);
-  list.replaceChildren(...all.map(card));
+  const before = placesOf(list);
+  // A card that moves is taken out and put back: the boxes inside it that were scrolled get their place back.
+  const scrolled = [...list.querySelectorAll('[data-k]')].filter((node) => node.scrollTop > 0).map((node) => /** @type {const} */ ([/** @type {HTMLElement} */ (node).dataset.k ?? '', node.scrollTop]));
+  patch(list, all.map(card));
+  for (const [key, top] of scrolled) {
+    const node = list.querySelector(`[data-k="${CSS.escape(key)}"]`);
+    if (node !== null && node.scrollTop !== top) node.scrollTop = top;
+  }
+  for (const [id, top] of placesOf(list)) {
+    const was = before.get(id);
+    if (was !== undefined && Math.abs(was - top) > 2) {
+      movedAt = Date.now();
+      break;
+    }
+  }
   const empty = $('list-empty');
   const showEmpty = all.length === 0 && (ui.conn === 'live' || ui.conn === 'connecting') && ui.health !== 'starting' && ui.health !== 'no_claude';
   empty.hidden = !showEmpty;

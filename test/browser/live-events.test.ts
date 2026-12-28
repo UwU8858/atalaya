@@ -136,10 +136,35 @@ describe('when the connection breaks', () => {
       const { page } = o;
       await page.route('**/api/session', (route) => route.fulfill({ status: 401, json: { error: 'no' } }));
       await failStream(page, true);
-      await page.waitForFunction(() => document.querySelector('#banner-title')?.textContent === 'Open Atalaya from its link');
+      await page.waitForFunction(() => document.querySelector('#banner-title')?.textContent === 'Atalaya was restarted');
+      // What the page showed belongs to the run that is gone: it is taken away, not left looking alive (cards, a summary
+      // that says "3 are waiting for you", a question that can no longer be answered).
+      assert.equal(await page.locator('.card').count(), 0);
+      assert.equal(await page.locator('#view-terminals').isHidden(), true);
+      assert.equal(await page.locator('#summary').isHidden(), true);
+      assert.equal(await page.locator('#open-btn').isDisabled(), true);
+      assert.equal(await page.locator('#compare-btn').isDisabled(), true);
+      assert.equal(await page.title(), 'Atalaya');
       assert.ok(o.problems.some((p) => p.startsWith('401')));
       o.problems.length = 0;
     }));
+
+  it('a page opened without its link shows only how to get one: no empty panels, no buttons that give a wrong reason', async () => {
+    const demo = await startDemo();
+    const context = await browser.newContext();
+    try {
+      const page = await context.newPage();
+      await page.goto(new URL('/', demo.url).href);
+      await page.waitForFunction(() => document.querySelector('#banner-title')?.textContent === 'Open Atalaya from its link');
+      assert.equal(await page.locator('#view-terminals').isHidden(), true);
+      assert.equal(await page.locator('#open-btn').isDisabled(), true);
+      assert.equal(await page.locator('#compare-btn').isDisabled(), true);
+      assert.doesNotMatch(await page.locator('body').innerText(), /The lanes fill in|When a terminal starts|No comparisons yet/);
+    } finally {
+      await context.close();
+      await demo.stop();
+    }
+  });
 
   it('Atalaya went away: the banner says so, and keeps trying', () =>
     withLive({}, async (o) => {

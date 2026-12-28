@@ -1,6 +1,6 @@
 // @ts-check
 import { WAITING, lanes, terminals, T, ui } from './state.js';
-import { $, el, button, clock, stateName } from './dom.js';
+import { $, el, button, clock, patch, stateName } from './dom.js';
 import { choose, render } from './render.js';
 
 /** With more terminals than this the lanes are folded, so the cards that wait for an answer stay on the first screen. */
@@ -35,8 +35,7 @@ export function renderLanes() {
   const list = shownLanes(all);
   const box = $('lanes');
   const hours = $('hours');
-  box.replaceChildren();
-  hours.replaceChildren();
+  const rows = [];
   $('lanes-empty').hidden = all.length > 0;
   if (all.length === 0) $('lanes-empty').textContent = t.lanesEmpty;
   hours.parentElement.hidden = all.length === 0;
@@ -46,10 +45,15 @@ export function renderLanes() {
     const some = showAll ? '' : t.lanesSome(list.length, all.length);
     if ($('lanes-some').textContent !== some) $('lanes-some').textContent = some;
     const toggle = $('lanes-toggle');
-    toggle.textContent = showAll ? t.lanesFewer : t.lanesAll(all.length);
+    const words = showAll ? t.lanesFewer : t.lanesAll(all.length);
+    if (toggle.textContent !== words) toggle.textContent = words;
     toggle.setAttribute('aria-expanded', showAll ? 'true' : 'false');
   }
-  if (all.length === 0) return;
+  if (all.length === 0) {
+    patch(box, []);
+    hours.replaceChildren();
+    return;
+  }
   // The window: from the hour before the first stretch (at least one hour, at most twelve) until now.
   let first = now;
   for (const term of list) first = Math.min(first, firstMs(term));
@@ -79,16 +83,16 @@ export function renderLanes() {
     nowLine.style.left = '100%';
     track.append(nowLine);
     const last = segments.at(-1) ?? { state: term.state, fromMs: term.sinceMs };
-    const nameBtn = button(term.name, () => choose(term.id), { class: 'lane-name', tabIndex: -1, 'aria-hidden': 'true', title: term.name });
+    const nameBtn = button(term.name, () => choose(term.id), { class: 'lane-name', tabIndex: -1, 'aria-hidden': 'true', title: term.name, dir: 'auto' });
     // For a screen reader: where it is now, then its last stretches, newest first.
     const earlier = stretches.slice(0, -1).reverse();
     const read = earlier.slice(0, STRETCHES_READ);
     if (earlier.length > read.length) read.push(t.laneEarlier(earlier.length - read.length));
     const spoken = [t.laneSr(term.name, stateName(last.state).toLowerCase(), clock(last.fromMs)), ...read].join('. ');
-    box.append(
+    rows.push(
       el(
         'li',
-        { class: `lane${term.id === ui.selected ? ' sel' : ''}`, 'aria-current': term.id === ui.selected ? 'true' : null },
+        { class: `lane${term.id === ui.selected ? ' sel' : ''}`, 'data-id': term.id, 'aria-current': term.id === ui.selected ? 'true' : null },
         nameBtn,
         track,
         el('span', { class: 'sr', text: spoken }),
@@ -96,20 +100,27 @@ export function renderLanes() {
     );
   }
 
+  // Only what changed is changed: a screen reader does not lose its place in the lanes on every draw.
+  patch(box, rows);
+
   // Hour marks: every hour, or every two or three when the lanes are narrow.
   const width = box.querySelector('.track')?.clientWidth ?? 600;
+  const marks = [];
   const perMark = Math.max(1, Math.ceil((total / hour) * (64 / Math.max(width, 1))));
   for (let mark = Math.ceil(start / hour) * hour; mark < now; mark += hour) {
     const h = Math.round(mark / hour);
     if (h % perMark !== 0) continue;
     const at = (mark - start) / total;
-    if (at > 0.88) continue;
     const label = el('span', { text: clock(mark) });
     label.style.left = pct(mark);
     if (at < 0.04) label.style.transform = 'none';
-    hours.append(label);
+    marks.push(label);
   }
   const end = el('span', { class: 'end', text: t.now.toLowerCase() });
   end.style.left = '100%';
-  hours.append(end);
+  hours.replaceChildren(...marks, end);
+  // A mark that would touch the word "now" is left out, measured in pixels: a fixed share of the width is not enough on
+  // a phone, where "06:00" and "now" take a big part of a short lane.
+  const nowLeft = end.getBoundingClientRect().left;
+  for (const label of marks) if (label.getBoundingClientRect().right > nowLeft - 8) label.remove();
 }
