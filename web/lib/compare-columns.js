@@ -46,7 +46,7 @@ export function createColumns(host, S, L, act) {
       return box;
     }
     const lines = att.diff.split('\n');
-    const pre = el('pre', { class: 'lines', tabindex: '0', 'aria-label': label });
+    const pre = el('pre', { class: 'lines', tabindex: '0', role: 'group', 'aria-label': label });
     for (const line of lines.slice(0, MAX_DIFF_LINES)) {
       const c = line.startsWith('+++') || line.startsWith('---') || line.startsWith('diff ') ? 'f' : line.startsWith('@@') ? 'h' : line.startsWith('+') ? 'a' : line.startsWith('-') ? 'd' : '';
       pre.append(el('span', { class: `dl ${c}`, text: line === '' ? ' ' : line }));
@@ -97,7 +97,7 @@ export function createColumns(host, S, L, act) {
       { class: 'col-head', 'data-row': 'head' },
       el('h3', { id, class: `arm ${armClass(result, arm.name)}`, text: name }),
       el('span', { class: 'src', text: isBase ? t.nothingInstalled : t[arm.kind] }),
-      mark?.arm === arm ? el('span', { class: mark.kind === 'best' ? 'best-tag' : 'best-tag soft', text: mark.kind === 'best' ? t.bestHere : t.mostPasses }) : null,
+      mark?.arm === arm ? el('span', { class: mark.kind === 'best' ? 'best-tag' : 'best-tag soft', 'data-mark': mark.kind, text: mark.kind === 'best' ? t.bestHere : t.mostPasses }) : null,
       isBase ? null : act.repRow(arm.reputation, { 'data-k': `rep-col-${arm.name}` }),
     );
     const made =
@@ -108,9 +108,12 @@ export function createColumns(host, S, L, act) {
     const time = arm.meanDurationS;
     const cost = arm.meanCostUsd;
     const why = arm.verdict === 'clear_improvement' ? t.why.clear_improvement(arm.successes, base?.successes ?? 0, n) : t.why[arm.verdict];
+    // The strong button is the one the result points to: "Adopt" on the option marked best, or "Keep Claude alone" when
+    // none is. A worse option with a strong "Adopt" would say the opposite of the verdict above it.
+    const best = mark?.kind === 'best' ? mark.arm : null;
     const action = isBase
-      ? host.button(t.keepAlone, () => keepAlone(), { class: 'btn', k: 'keep-alone' })
-      : host.button(t.adopt, () => act.adoptSheet(arm, result), { class: 'btn prim', k: `adopt-${arm.name}`, disabled: arm.blocked, 'aria-label': t.adoptTitle(arm.name) });
+      ? host.button(t.keepAlone, () => keepAlone(), { class: best === null ? 'btn prim' : 'btn', k: 'keep-alone' })
+      : host.button(t.adopt, () => act.adoptSheet(arm, result), { class: best === arm ? 'btn prim' : 'btn', k: `adopt-${arm.name}`, disabled: arm.blocked, 'aria-label': t.adoptTitle(arm.name) });
     return el(
       'section',
       { class: `col${mark?.arm === arm && mark.kind === 'best' ? ' best' : ''}`, 'aria-labelledby': id },

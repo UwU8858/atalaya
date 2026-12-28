@@ -88,6 +88,7 @@ export function createDialogs(host, S, L, act) {
       try {
         await navigator.clipboard.writeText(text);
         btn.textContent = t.copied;
+        host.announce(t.copied);
       } catch {
         // No clipboard (an insecure context or a denied permission): the line is selected so Ctrl+C works.
         const range = document.createRange();
@@ -96,8 +97,9 @@ export function createDialogs(host, S, L, act) {
         getSelection()?.addRange(range);
       }
     };
+    // Each "Copy" says which line it copies (there can be three of them).
     const row = (line) => {
-      const btn = el('button', { type: 'button', class: 'btn small', text: t.copy });
+      const btn = el('button', { type: 'button', class: 'btn small', text: t.copy, 'aria-label': `${t.copy}: ${line}` });
       btn.addEventListener('click', () => void copy(line, btn));
       return el('li', {}, el('code', { class: 'cmd', text: line }), btn);
     };
@@ -113,7 +115,8 @@ export function createDialogs(host, S, L, act) {
         all.addEventListener('click', () => void copy(lines.join('\n'), all));
         body.append(all);
       }
-      body.append(el('p', { class: 'note', text: t.adoptRemove }), el('ol', { class: 'steps' }, ...remove.map(row)));
+      // How to take it away again, when there is a command for it (a plugin).
+      if (remove.length > 0) body.append(el('p', { class: 'note', text: t.adoptRemove }), el('ol', { class: 'steps' }, ...remove.map(row)));
     } else {
       body.append(el('p', { class: 'note', text: t.adoptNone }));
     }

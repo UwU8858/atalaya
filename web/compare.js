@@ -58,7 +58,9 @@ export function createCompare(host) {
   // -------------------------------------------------------------------------------------------------------------
   // The view
 
-  function show(id) {
+  /** Opens the view on an offer. The keyboard goes to the view, except when another offer was picked in its own picker:
+   * there it stays, so the arrow keys keep moving through the offers. */
+  function show(id, { focus = true } = {}) {
     sel = id ?? sel;
     open = true;
     S.attempt = 1;
@@ -66,7 +68,7 @@ export function createCompare(host) {
     ensureSelection();
     loadResult();
     host.render();
-    $('view-compare').focus({ preventScroll: true });
+    if (focus) $('view-compare').focus({ preventScroll: true });
   }
 
   function hide() {
@@ -158,7 +160,8 @@ export function createCompare(host) {
     const head = el(
       'header',
       { class: 'cmp-top' },
-      el('div', {}, el('h2', { id: 'cmp-title', text: t.title }), el('p', { class: 'summary', text: offer ? offerSummary(offer, host.lang(), t, nameOf(offer)) : '' })),
+      // The page's own title says "Compare"; this one names the region for a screen reader and is not repeated in sight.
+      el('div', {}, el('h2', { id: 'cmp-title', class: 'sr', text: t.title }), el('p', { class: 'summary', text: offer ? offerSummary(offer, host.lang(), t, nameOf(offer)) : '' })),
       el(
         'div',
         { class: 'tools' },
@@ -169,7 +172,7 @@ export function createCompare(host) {
               el('span', { class: 'sr', text: t.pick }),
               (() => {
                 const select = el('select', { k: 'cmp-pick' }, ...pickerOffers.map((o) => el('option', { value: o.id, text: pickLabel(o), selected: o.id === sel })));
-                select.addEventListener('change', () => show(select.value));
+                select.addEventListener('change', () => show(select.value, { focus: false }));
                 return select;
               })(),
             )
@@ -212,7 +215,8 @@ export function createCompare(host) {
     badge.hidden = waiting === 0 && !running;
     badge.textContent = waiting > 0 ? String(waiting) : '';
     badge.dataset.running = running ? 'yes' : 'no';
-    nav.setAttribute('aria-label', `${t.nav}${waiting > 0 ? `, ${t.navWaiting(waiting)}` : ''}`);
+    // Its name starts with what it shows ("Compare 2"): what voice control needs.
+    nav.setAttribute('aria-label', waiting > 0 ? `${t.nav} ${t.navWaiting(waiting)}` : t.nav);
     nav.setAttribute('aria-pressed', open ? 'true' : 'false');
     $('view-terminals').hidden = open;
     $('view-compare').hidden = !open;

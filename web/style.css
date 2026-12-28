@@ -119,6 +119,8 @@ main:focus { outline: none; }
 .top { display: flex; align-items: flex-end; gap: 24px; flex-wrap: wrap; }
 .title { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .mark { flex: none; border-radius: 9px; }
+/* The name of the product, always in sight (the title of the screen says what is on it). */
+.brand { font-size: 12px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); line-height: 1.2; margin-bottom: 2px; }
 h1 { font-size: 30px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.1; }
 .summary { color: var(--muted); font-size: 15px; margin-top: 4px; }
 .summary .waiting { color: var(--amber); font-weight: 600; }
@@ -328,7 +330,7 @@ legend { font-weight: 500; padding: 0; margin-bottom: 6px; max-width: 100%; over
 .kid-name { font-weight: 500; overflow-wrap: anywhere; }
 .kid-state { font-size: 12.5px; font-weight: 600; text-align: right; }
 .kid-text { grid-column: 1 / -1; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
-.kid.nested { margin-left: 16px; padding-left: 12px; border-left: 2px dotted var(--blue-soft); }
+.kid.nested { margin-left: calc(var(--depth, 1) * 14px); padding-left: 12px; border-left: 2px dotted var(--blue-soft); }
 .s-working { color: var(--blue); }
 .s-needs_permission { color: var(--amber); }
 .s-waiting { color: var(--violet); }
@@ -356,6 +358,7 @@ legend { font-weight: 500; padding: 0; margin-bottom: 6px; max-width: 100%; over
   font-size: 20px; line-height: 1; cursor: pointer;
 }
 .notice-close:hover { background: rgb(127 127 127 / 0.25); }
+.notice[data-tone='error'] { box-shadow: inset 4px 0 0 var(--red-bar), 0 6px 24px rgb(0 0 0 / 0.18); }
 
 /* Open a terminal */
 .dialog {
@@ -382,6 +385,10 @@ legend { font-weight: 500; padding: 0; margin-bottom: 6px; max-width: 100%; over
 /* In a dialog taller than the window the buttons, and what went wrong, stay in sight at its bottom, over the text that
    scrolls under them. */
 .dialog-foot { position: sticky; bottom: 0; background: var(--card); padding: 12px 0; margin: -12px 0; display: flex; flex-direction: column; gap: 10px; }
+/* On a short window (a phone on its side, a laptop zoomed in) the buttons stay at the end instead: kept over the text they
+   would cover the very field being filled in. */
+@media (max-height: 500px) { .dialog-foot { position: static; margin: 0; padding: 0; } }
+::placeholder { color: var(--faint); opacity: 1; } /* the browser's own grey is too faint on a dark card */
 
 @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgb(45 79 208 / 0.18); } }
 @media (prefers-reduced-motion: reduce) {
@@ -391,6 +398,16 @@ legend { font-weight: 500; padding: 0; margin-bottom: 6px; max-width: 100%; over
 @media (max-width: 1080px) {
   .body { grid-template-columns: minmax(0, 1fr); }
   .where { display: none; }
+}
+/* Next to a long list the flow stays in sight: choosing a card far down does not leave it above the screen. */
+@media (min-width: 1081px) {
+  .detail { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; }
+}
+/* A monitor left open on the side: the page uses its width, with the cards in a grid. */
+@media (min-width: 1900px) {
+  .wrap { max-width: 3400px; }
+  .body { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); align-items: start; }
 }
 @media (max-width: 640px) {
   .wrap { padding: 16px 14px 32px; }
@@ -504,14 +521,14 @@ legend { font-weight: 500; padding: 0; margin-bottom: 6px; max-width: 100%; over
 .cell { min-width: 0; padding: 10px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .cell[data-row='made'] { align-items: stretch; }
 .rowk { font-size: 12.5px; font-weight: 600; color: var(--muted); }
-.cell b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.cell b { font-size: 16px; } /* proportional figures: with tabular ones the point of "$0.34" took the width of a digit */
 .d { font-size: 12.5px; color: var(--muted); }
 .d.up { color: var(--green); } .d.dn { color: var(--amber); }
 .cell .why { margin-top: 2px; }
 .cell .btn { width: 100%; }
 .shot { position: relative; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: #fff; }
 .shot iframe { position: absolute; top: 0; left: 0; width: var(--fw, 1280px); height: calc(var(--fw, 1280px) * 0.75); border: 0; transform: scale(var(--fs, 0.3)); transform-origin: 0 0; pointer-events: none; background: #fff; }
-.nopage { color: #4a5566; padding: 16px; font-size: 14px; }
+.nopage { color: #4a5566; padding: 16px; font-size: 14px; } /* on the white box of a page */
 .diff { border: 1px solid var(--line); border-radius: 10px; background: var(--soft); padding: 8px 0 0; min-width: 0; overflow: hidden; }
 .col-nav { display: none; align-items: center; gap: 8px; }
 .col-nav .dots { display: inline-flex; gap: 5px; align-items: center; }
@@ -530,6 +547,7 @@ legend { font-weight: 500; padding: 0; margin-bottom: 6px; max-width: 100%; over
 .dl.h { color: var(--violet); }
 .dl.f { color: var(--muted); font-weight: 600; }
 .diff .nopage, .diff .note { padding: 0 12px; margin-top: 0; }
+.diff .nopage { color: var(--muted); } /* on the box of the changes, which is dark in dark mode */
 
 table.tests { margin-top: 10px; width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .tests th { text-align: left; font-size: 12.5px; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); }
@@ -556,7 +574,10 @@ table.tests { margin-top: 10px; width: 100%; border-collapse: collapse; font-siz
 .steps { display: flex; flex-direction: column; gap: 8px; list-style: none; padding: 0; margin: 0; }
 .steps li { display: flex; align-items: center; gap: 8px; }
 .steps .cmd { flex: 1 1 auto; min-width: 0; }
-.sheet .dialog-actions { margin-top: auto; }
+/* "Copy" stays whole on one line; the command is what wraps. */
+.steps li .btn { flex: none; white-space: nowrap; overflow-wrap: normal; }
+.sheet > .adopt { display: flex; flex-direction: column; gap: 14px; flex: 1 1 auto; }
+.adopt .dialog-actions { margin-top: auto; }
 
 .compare { min-width: 0; }
 .cmp-top .tools { flex-wrap: wrap; }
@@ -569,10 +590,15 @@ table.tests { margin-top: 10px; width: 100%; border-collapse: collapse; font-siz
   .cols, .cols.many { grid-auto-columns: 86%; column-gap: 10px; }
   .col-nav { display: inline-flex; }
   .cmp-top .tools { margin-left: 0; width: 100%; }
-  .adopt-dialog { margin: auto 0 0; height: auto; max-height: 88vh; border-radius: 20px 20px 0 0; width: 100%; }
+  .adopt-dialog { margin: auto 0 0; height: auto; max-height: 88vh; border-radius: 20px 20px 0 0; width: 100%; max-width: 100%; }
+  .adopt-dialog .sheet { min-height: 0; }
   .tools .btn { flex: none; }
-  /* The two main buttons share the second row of the header, instead of one of them alone at the right. */
-  .top .tools #compare-btn, .top .tools #open-btn { flex: 1 1 40%; }
+  /* The two main buttons share the second row of the header, instead of one of them alone at the right: the language,
+     "?" and the theme fill the first row, a break that takes no room, then the two buttons. */
+  .top .tools .lang { flex: 1 1 auto; }
+  .top .tools .lang select { width: 100%; }
+  .top .tools::before { content: ''; order: 1; flex-basis: 100%; height: 0; margin-top: -10px; }
+  .top .tools #compare-btn, .top .tools #open-btn { order: 2; flex: 1 1 40%; }
 }
 @media (prefers-reduced-motion: reduce) { .badge[data-running='yes'], .tseg.go { animation: none; } }
 
@@ -593,3 +619,11 @@ table.tests { margin-top: 10px; width: 100%; border-collapse: collapse; font-siz
 .rep-why { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
 .col-head { flex-wrap: wrap; }
 .col-head .rep { flex-basis: 100%; }
+
+/* A finger needs a bigger target than a mouse pointer. Last in the file, so no later rule of the same weight (the small
+   buttons of the Compare view) undoes it. */
+@media (pointer: coarse) {
+  .btn.small, .notice-close { min-height: 44px; min-width: 44px; }
+  .choice { min-height: 44px; }
+  .ask-box summary { padding-block: 11px; }
+}
