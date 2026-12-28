@@ -241,10 +241,15 @@ describe('what a screen reader is told', () => {
       await emit(page, 'wait', { ...base, id, kind: 'question', tool: 'AskUserQuestion', summary: 'Which one?', accepts: ['answer'], questions: [{ question: 'Which one?', header: 'Pick', options: [{ label: 'Red', description: 'The warm one' }, { label: 'Blue', description: '' }], multiSelect: false }] });
       const option = page.locator(`[data-k="opt-${id}-0"]`);
       await option.waitFor();
-      const describedBy = await option.getAttribute('aria-describedby');
-      assert.ok(describedBy !== null && describedBy !== '');
-      assert.equal(await page.locator(`[id="${describedBy}"]`).innerText(), 'The warm one');
-      assert.equal(await page.locator(`[data-k="opt-${id}-1"]`).getAttribute('aria-describedby'), null);
+      // Its name is what everybody sees (the option, then its description) and then which terminal it answers: a name that
+      // starts with the visible words is what voice control needs (WCAG 2.5.3).
+      assert.equal(await option.getAttribute('aria-label'), null);
+      assert.match((await option.textContent()) ?? '', /^Red\s*The warm one\s*\(ui-polish\)$/);
+      assert.match((await page.locator(`[data-k="opt-${id}-1"]`).textContent()) ?? '', /^Blue\s*\(ui-polish\)$/);
+      // The card's own button too: the name and the project everybody sees, then what it does.
+      const pick = page.locator('[data-k="pick-demo-0004"]');
+      assert.equal(await pick.getAttribute('aria-label'), null);
+      assert.match((await pick.textContent()) ?? '', /^ui-polish\s+\S+, show its flow$/);
     }));
 
   it('a lane says its stretches in words, not by colour alone', () =>

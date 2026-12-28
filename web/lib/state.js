@@ -34,7 +34,7 @@ export const ui = {
   selected: null,
   health: 'starting',
   demo: false,
-  /** connecting | live | reconnecting | down | stopped | nosession | usedlink */
+  /** connecting | live | reconnecting | down | stopped | nosession | usedlink | restarted */
   conn: 'connecting',
   lang: pickLanguage(),
   theme: pickTheme(),

@@ -8,6 +8,7 @@
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
     <link rel="preload" href="/fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/style.css" />
+    <script src="/theme.js"></script>
   </head>
   <body>
     <a id="skip" class="skip" href="#main" data-t="skip"></a>
@@ -16,7 +17,8 @@
         <div class="title">
           <img class="mark" src="/mark.svg" alt="" width="32" height="32" />
           <div>
-            <h1 data-t="title"></h1>
+            <p class="brand" translate="no">Atalaya</p>
+            <h1 id="page-title"></h1>
             <p id="summary" class="summary" aria-live="polite"></p>
           </div>
         </div>
@@ -85,6 +87,7 @@
         <p id="notice" role="status" aria-live="polite"></p>
         <button id="notice-close" class="notice-close" type="button" hidden><span aria-hidden="true">×</span><span class="sr" data-t="closeNotice"></span></button>
       </div>
+      <p id="sr-live" class="sr" aria-live="polite"></p>
     </div>
 
     <dialog id="open-dialog" class="dialog" aria-labelledby="open-title">

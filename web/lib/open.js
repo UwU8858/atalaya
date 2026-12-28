@@ -6,6 +6,14 @@ import { get, send } from './api.js';
 export const dialog = $('open-dialog');
 const openForm = $('open-form');
 
+/** The same rule as the server's (src/actions/folders.ts): relative, no "..", "." or empty parts, no control characters. */
+function subfolderOk(sub) {
+  // eslint-disable-next-line no-control-regex
+  if (sub.length > 300 || sub.startsWith('/') || sub.includes('\\') || /[\u0000-\u001f\u007f-\u009f]/.test(sub)) return false;
+  const parts = sub.split('/');
+  return parts.length <= 10 && parts.every((part) => part !== '' && part !== '.' && part !== '..' && part.length <= 100);
+}
+
 async function loadFolders() {
   try {
     const response = await get('/api/folders');
@@ -22,6 +30,8 @@ export function fillDialog() {
   intro.replaceChildren();
   if (ui.demo) intro.append(t.openDemo);
   else if (ui.can.open) intro.append(t.openIntro);
+  // A run that only watches says THAT is why, not that folders are missing.
+  else if (!ui.can.answer) intro.append(t.openViewOnly);
   else intro.append(t.openOff, ' ', el('code', { text: t.openOffCmd }));
   $('open-fields').hidden = !usable;
   $('open-submit').hidden = !usable;
@@ -54,6 +64,13 @@ openForm.addEventListener('submit', async (event) => {
   const sub = String(form.get('subfolder') ?? '').trim();
   if (sub) payload.subfolder = sub;
   if (ui.demo) {
+    // The demo refuses what a real run refuses (it must not say "a real run would start it in ../../etc").
+    if (sub !== '' && !subfolderOk(sub)) {
+      const error = $('open-error');
+      error.hidden = false;
+      error.textContent = t.errors.bad_subfolder;
+      return;
+    }
     const folder = ui.folders.find((f) => f.id === payload.folderId)?.name ?? '';
     dialog.close();
     openForm.reset();

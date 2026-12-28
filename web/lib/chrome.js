@@ -49,6 +49,7 @@ export function renderBanner() {
   let busy = false;
   if (ui.conn === 'nosession') [pick, tone] = [t.bNoSession, 'bad'];
   else if (ui.conn === 'usedlink') [pick, tone] = [t.bUsed, 'bad'];
+  else if (ui.conn === 'restarted') [pick, tone] = [t.bRestarted, 'bad'];
   else if (ui.conn === 'down') [pick, tone, busy] = [t.bDown, 'bad', true];
   else if (ui.conn === 'stopped') [pick, tone] = [t.bStopped, 'bad'];
   else if (ui.conn === 'reconnecting') [pick, busy] = [t.bReconnecting, true];

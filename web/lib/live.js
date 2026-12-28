@@ -124,7 +124,10 @@ async function recheck() {
   try {
     const response = await get('/api/session');
     if (response.status === 401 || response.status === 403) {
-      ui.conn = 'nosession';
+      // Atalaya was restarted (a restart forgets every session): what the page shows belongs to the run that ended, so it
+      // is taken away instead of being left looking alive, with buttons that would only say "open the link".
+      ui.conn = 'restarted';
+      for (const map of [terminals, flows, lanes, waits, notices, answered, waitEls]) map.clear();
       render();
       return;
     }

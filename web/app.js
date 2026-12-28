@@ -36,7 +36,12 @@ $('theme').addEventListener('click', () => {
   applyStatic();
 });
 
-$('notice-close').addEventListener('click', () => say(''));
+// Closing the message puts the keyboard back in the page, not at its top (the button it was on goes away).
+$('notice-close').addEventListener('click', () => {
+  const inside = $('notice-box').contains(document.activeElement);
+  say('');
+  if (inside) $('main').focus({ preventScroll: true });
+});
 
 // "Skip to the terminals" goes to what is on screen: the list, the flow when there is no list, or the Compare view.
 $('skip').addEventListener('click', (event) => {
