@@ -158,7 +158,7 @@ describe('maskSecrets: a password as its own word, a short one, an address with 
   };
 
   test('sshpass -p, docker login -p and redis-cli -a', () => {
-    hidden(`sshpass -p ${pass} ssh deploy@host.example.test`);
+    hidden(`sshpass -p ${pass} ssh deploy@example.com`);
     hidden(`docker login -u ana -p ${pass} registry.example.test`);
     hidden(`podman login -u ana -p ${pass}`);
     hidden(`redis-cli -h cache.example.test -a ${pass} ping`);
