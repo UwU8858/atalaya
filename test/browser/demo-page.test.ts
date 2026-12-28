@@ -102,6 +102,11 @@ describe('the Compare view and the reputation', () => {
       assert.match(text, /clean-ui[\s\S]*Emerging/);
       assert.match(text, /Only repositories rated Emerging or better are offered\./);
       assert.match(text, /tiny-pricing: Unknown, ★ 3 \(below Emerging\)/);
+      // Each one with its real reason: an Established repository is not "below Emerging", it was left out for its risk.
+      assert.match(text, /shiny-hooks: Established, ★ 310 \(high risk in the safety scan\)/);
+      assert.doesNotMatch(text, /shiny-hooks[^\n]*below Emerging/);
+      // What running it means comes before the button that spends, not under the fold.
+      assert.ok(text.indexOf('This runs code written by other people') < text.indexOf('Only repositories rated'), 'the warning is right under the estimate');
       assert.doesNotMatch(text, /1\.2k stars/, "the facts are not said twice");
       await page.click('[data-k="confirm-cancel"]');
       await page.waitForSelector('#compare-dialog:not([open])', { state: 'attached' });

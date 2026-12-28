@@ -1,7 +1,7 @@
 // @ts-check
 // The Compare view, part 2: the two dialogs. One asks before anything is run (the only thing that spends money), the other
 // shows what to type to adopt an option.
-import { money, offerIntro, starsText } from '../compare-logic.js';
+import { leftOutLine, money, offerIntro } from '../compare-logic.js';
 
 export function createDialogs(host, S, L, act) {
   const { el, $ } = host;
@@ -22,6 +22,9 @@ export function createDialogs(host, S, L, act) {
         el('span', { class: 'estimate-k', text: t.confirmCost }),
         el('b', { class: 'estimate-v', text: offer.estimateUsd === null ? '?' : t.cost(offer.estimateUsd) }),
       ),
+      // What running means comes right under the cost, before the list: on a laptop or a phone the end of the dialog is
+      // under its buttons, and nobody should spend without having read this.
+      el('p', { class: 'warn', role: 'note', text: t.confirmWarn }),
       el('p', { class: 'note', text: t.confirmRuns(offer.estimateRuns ?? '?', offer.model || '?', offer.repetitions) }),
       el('p', { class: 'note', k: 'confirm-budget', text: S.summary.budgetPerRun === null ? t.confirmNoCap : t.confirmCap(money(S.summary.budgetPerRun)) }),
       el('h3', { class: 'sec-title', text: t.confirmTried }),
@@ -43,10 +46,7 @@ export function createDialogs(host, S, L, act) {
       ),
       ...(offer.minTrust === null ? [] : [el('p', { class: 'note', k: 'confirm-min-trust', text: t.rep.minNote(t.rep.trust[offer.minTrust]) })]),
       ...(offer.excluded.length > 0 ? [el('p', { class: 'note', text: t.confirmLeftOut(offer.excluded.length) })] : []),
-      ...offer.excluded
-        .filter((e) => e.trust !== null && offer.minTrust !== null)
-        .map((e) => el('p', { class: 'note left-out', text: t.rep.leftOutTrust(e.name, t.rep.trust[e.trust], e.stars === null ? null : starsText(e.stars), t.rep.trust[offer.minTrust]) })),
-      el('p', { class: 'warn', role: 'note', text: t.confirmWarn }),
+      ...offer.excluded.map((e) => el('p', { class: 'note left-out', text: leftOutLine(e, offer.minTrust, t.rep) })),
     );
     const run = el('button', { type: 'submit', class: 'btn prim', k: 'confirm-run', text: offer.estimateUsd === null ? t.confirmRunNoCost : t.confirmRun(offer.estimateUsd) });
     // Why a run was refused is said INSIDE the dialog: the rest of the page is out of reach (and out of a screen reader's

@@ -133,3 +133,19 @@ export function offerIntro(offer, lang, t) {
   const cost = typeof offer.estimateUsd === 'number' ? t.cost(offer.estimateUsd) : '';
   return [offerLabel(offer, lang, t), t.candidatesN(offer.candidates.length), cost].filter((p) => p !== '').join(' · ');
 }
+
+// -------------------------------------------------------------------------------------------------------------
+// Why a repository was left out of an offer. "Below Emerging" only when its trust really is below the minimum: one that
+// was left out for a high risk in the safety scan says that (it used to be told "below the minimum" even when it was above).
+
+/** The levels of trust, best first (the same order as TRUST_LEVELS in src/shared/compare.ts). */
+const TRUST_ORDER = ['official', 'established', 'emerging', 'unknown', 'stale'];
+
+/** "name: Trust, ★ stars (the reason)", with only the parts that are known. */
+export function leftOutLine(excluded, minTrust, w) {
+  const facts = [excluded.trust === null ? null : w.trust[excluded.trust], excluded.stars === null ? null : `★ ${starsText(excluded.stars)}`].filter((part) => typeof part === 'string' && part !== '');
+  const below = excluded.trust !== null && minTrust !== null && TRUST_ORDER.indexOf(excluded.trust) > TRUST_ORDER.indexOf(minTrust);
+  const why = excluded.risk === 'high' ? w.leftOutRisk : below ? w.below(w.trust[minTrust]) : null;
+  const head = facts.length === 0 ? excluded.name : `${excluded.name}: ${facts.join(', ')}`;
+  return why === null ? head : `${head} (${why})`;
+}

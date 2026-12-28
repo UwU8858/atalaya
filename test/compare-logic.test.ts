@@ -30,6 +30,7 @@ interface Logic {
   offerLabel(offer: OfferLike, lang: string, t: Words, name?: string): string;
   offerSummary(offer: OfferLike, lang: string, t: Words, name?: string): string;
   offerIntro(offer: OfferLike, lang: string, t: Words): string;
+  leftOutLine(excluded: { name: string; trust: string | null; stars: number | null; risk: string }, minTrust: string | null, w: Words): string;
 }
 interface OfferLike {
   id: string;
@@ -225,5 +226,23 @@ describe('naming an offer that came without a task', () => {
     const a = logic.offerLabel(offer(), 'en', en);
     const b = logic.offerLabel(offer({ createdMs: Date.UTC(2026, 11, 14, 16, 5) }), 'en', en);
     assert.notEqual(a, b);
+  });
+});
+
+describe('why a repository was left out', () => {
+  const rep = en.rep as Words;
+  const es = text.CMP.es.rep as Words;
+  it('a high risk is said as a high risk, never as "below the minimum" (it used to be said of every one)', () => {
+    assert.equal(logic.leftOutLine({ name: 'shiny-hooks', trust: 'established', stars: 310, risk: 'high' }, 'emerging', rep), 'shiny-hooks: Established, ★ 310 (high risk in the safety scan)');
+    assert.equal(logic.leftOutLine({ name: 'shiny-hooks', trust: 'established', stars: 310, risk: 'high' }, 'emerging', es), 'shiny-hooks: Consolidado, ★ 310 (riesgo alto en el escaneo)');
+  });
+  it('"below Emerging" only when its trust really is below it', () => {
+    assert.equal(logic.leftOutLine({ name: 'tiny-pricing', trust: 'unknown', stars: 3, risk: 'none' }, 'emerging', rep), 'tiny-pricing: Unknown, ★ 3 (below Emerging)');
+    assert.equal(logic.leftOutLine({ name: 'old-one', trust: 'stale', stars: 900, risk: 'none' }, 'established', rep), 'old-one: Stale, ★ 900 (below Established)');
+    for (const trust of ['official', 'established', 'emerging']) assert.doesNotMatch(logic.leftOutLine({ name: 'x', trust, stars: 5, risk: 'low' }, 'emerging', rep), /below/, trust);
+  });
+  it('with nothing known it says only the name, and with no minimum it claims none', () => {
+    assert.equal(logic.leftOutLine({ name: 'bare', trust: null, stars: null, risk: 'low' }, 'emerging', rep), 'bare');
+    assert.equal(logic.leftOutLine({ name: 'x', trust: 'unknown', stars: null, risk: 'low' }, null, rep), 'x: Unknown');
   });
 });
