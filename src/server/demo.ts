@@ -168,6 +168,7 @@ function demoWait(id: string, state: TerminalState, sinceMs: number): WaitView |
             { label: 'Postgres in a container', description: 'Same engine as production' },
           ],
           multiSelect: false,
+          moreOptions: 0,
         },
       ],
       accepts: ACCEPTS.question,

@@ -5,6 +5,9 @@ import { el, button, errorText, terminalName, say } from './dom.js';
 import { send } from './api.js';
 import { render } from './render.js';
 
+/** The longest reason, request for changes or typed answer: the server and the hook take this many characters, whole. */
+const TEXT_MAX = 2000;
+
 export async function answer(wait, payload) {
   // Where the keyboard was: when the buttons are replaced by "Sent", focus goes to that line and not to the top of the page.
   const hadFocus = waitEls.get(wait.id)?.contains(document.activeElement) === true;
@@ -45,8 +48,8 @@ function moreArea(wait, key, labelText, sendLabel, onSend, multiline = true) {
   const id = `${key}-${wait.id}`;
   // The field's own key: the button that opens this area is `id` (two controls with one key would swap focus on a redraw).
   const field = multiline
-    ? el('textarea', { id, k: `${id}-text`, rows: 2, maxLength: 2000 })
-    : el('input', { id, k: `${id}-text`, type: 'text', maxLength: 2000, autocomplete: 'off' });
+    ? el('textarea', { id, k: `${id}-text`, rows: 2, maxLength: TEXT_MAX })
+    : el('input', { id, k: `${id}-text`, type: 'text', maxLength: TEXT_MAX, autocomplete: 'off' });
   const box = el(
     'div',
     { class: 'more', hidden: true },
@@ -232,7 +235,7 @@ function questionControls(wait, label) {
       return { input, row: el('label', { class: 'choice' }, input, el('span', {}, option.label, option.description ? el('small', { text: option.description }) : null)) };
     });
     const otherId = `q-${wait.id}-${qi}-other`;
-    const other = el('input', { type: 'text', id: otherId, k: otherId, maxLength: 2000, autocomplete: 'off' });
+    const other = el('input', { type: 'text', id: otherId, k: otherId, maxLength: TEXT_MAX, autocomplete: 'off' });
     inputs.push({ picks: picks.map((p) => p.input), other });
     return el(
       'fieldset',

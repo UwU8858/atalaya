@@ -37,6 +37,83 @@ describe('simulations', () => {
     assert.ok(offered > 100 && refused > 1_000, `offered ${String(offered)}, refused ${String(refused)}`);
   });
 
+  it('4,000 requests with fields of any name: whenever "Allow" is offered, every text of the request is in sight', () => {
+    // The quick version of a tester's run of 20,000: a request that carried both `file_path` and `notebook_path` (or both
+    // `new_string` and `new_source`) was shown with only the first of each pair, and "Allow" was still offered.
+    const r = random(20261226);
+    const names = ['file_path', 'notebook_path', 'content', 'new_string', 'new_source', 'old_string', 'command', 'url', 'query', 'edits', 'description', 'cell_id', 'edit_mode', 'run_in_background', 'timeout', 'replace_all', 'prompt'];
+    const tools = ['Bash', 'Edit', 'Write', 'NotebookEdit', 'MultiEdit', 'WebFetch', 'WebSearch', 'Agent', 'mcp__crm__delete_rows', 'Glob'];
+    const letters = 'abcdefghijklmnopqrstuvwxyz'.split('');
+    const word = (): string => r.several(letters, 6, 14).join('');
+    const value = (): unknown => {
+      const kind = r.int(6);
+      if (kind === 0) return `/${[word(), word()].join('/')}`;
+      if (kind === 1) return r.int(2) === 0;
+      if (kind === 2) return r.int(10_000);
+      if (kind === 3) return null;
+      if (kind === 4) return [{ old_string: word(), new_string: word(), [r.pick(names)]: word() }];
+      return word();
+    };
+    const texts = (v: unknown, out: string[] = []): string[] => {
+      if (typeof v === 'string') out.push(v);
+      else if (Array.isArray(v)) for (const x of v as unknown[]) texts(x, out);
+      else if (typeof v === 'object' && v !== null) for (const x of Object.values(v)) texts(x, out);
+      return out;
+    };
+    let offered = 0;
+    for (let run = 0; run < 4_000; run++) {
+      const input: Record<string, unknown> = {};
+      for (const name of r.several(names, 1, 6)) input[name] = value();
+      const tool = r.pick(tools);
+      const c = classify(tool, input);
+      if (!c.complete || c.kind !== 'permission') continue;
+      offered++;
+      for (const text of texts(input)) assert.ok((c.detail ?? '').includes(text), `${tool} hides ${JSON.stringify(text)} of ${JSON.stringify(input)}: ${JSON.stringify(c.detail)}`);
+    }
+    assert.ok(offered > 500, `offered ${String(offered)}`);
+  });
+
+  it('3,000 invented passwords in 24 everyday shapes: none stays in sight, and "Allow" is not offered', () => {
+    // The quick version of a tester's run of 6,000 (822 stayed in sight then, all of three shapes: `sshpass -p`,
+    // `docker login -p` and an address with no user).
+    const r = random(7);
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'.split('');
+    const shapes: ((s: string) => string)[] = [
+      (s) => ['sk', 'ant', 'api03', s + s].join('-'),
+      (s) => ['ghp', (s + s + s).replace(/[^A-Za-z0-9]/g, '')].join('_').slice(0, 40),
+      (s) => `password=${s}`,
+      (s) => `PGPASSWORD=${s} psql`,
+      (s) => `postgres://admin:${s}@db.example.test/x`,
+      (s) => `curl -H "Authorization: Bearer ${s}" https://example.test`,
+      (s) => `curl -u admin:${s} https://example.test`,
+      (s) => `tool --password ${s}`,
+      (s) => `mysql -u root -p${s} db`,
+      (s) => `{"password": "${s}"}`,
+      (s) => `export API_TOKEN=${s}`,
+      (s) => `SECRET_KEY='${s}' ./run`,
+      (s) => `sshpass -p ${s} ssh host`,
+      (s) => `docker login -u me -p ${s}`,
+      (s) => `curl -H "X-API-Key: ${s}" https://example.test`,
+      (s) => `pwd: ${s}`,
+      (s) => `contraseña=${s}`,
+      (s) => `redis://:${s}@cache.example.test:6379`,
+      (s) => `https://user:${s}@example.test/repo.git`,
+      (s) => `redis-cli -a ${s} ping`,
+      (s) => `aws configure set aws_secret_access_key ${s}`,
+      (s) => `npm config set //registry.example.test/:_authToken ${s}`,
+      (s) => `MYSQL_PWD=${s} mysqldump x`,
+      (s) => `tool --api-key ${s}`,
+    ];
+    const prefixes = ['', 'echo hi && ', 'cd /srv; ', 'FOO=1 ', 'env '];
+    for (let run = 0; run < 3_000; run++) {
+      const secret = r.several(alphabet, 12, 30).join('');
+      const command = `${r.pick(prefixes)}${r.pick(shapes)(secret)}`;
+      const c = classify('Bash', { command });
+      assert.ok(!(c.detail ?? '').includes(secret) && !c.summary.includes(secret), `in sight: ${command} => ${String(c.detail)}`);
+      assert.equal(c.complete, false, command);
+    }
+  });
+
   it('3,000 requests of any shape: classifying never throws and always gives text', () => {
     const r = random(3);
     const tools = ['Bash', 'Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'WebFetch', 'WebSearch', 'Agent', 'mcp__a__b', 'mcp__', 'AskUserQuestion', 'ExitPlanMode', 'Zzz', '__proto__'];

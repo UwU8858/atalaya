@@ -9,6 +9,8 @@ export interface WaitQuestion {
   readonly header: string | null;
   readonly options: readonly { readonly label: string; readonly description: string | null }[];
   readonly multiSelect: boolean;
+  /** How many options the terminal offers beyond the ones listed here (the page lists the first few). 0 when all are listed. */
+  readonly moreOptions: number;
 }
 
 /** One open wait as the dashboard shows it. Texts are already sanitized and trimmed. */
@@ -92,5 +94,9 @@ export const ACCEPTS: Readonly<Record<WaitKind, readonly AnswerDecision[]>> = Ob
   plan: ['approve_plan', 'change_plan'],
 });
 
-/** Largest text of an answer (reason, changes or one free-text answer). */
+/**
+ * Largest text of an answer (reason, changes or one free-text answer). The same number as the hook's own maximum
+ * (MESSAGE_MAX_CHARS in plugin/hooks/protocol.ts) and as the fields of the page, so nothing is cut on the way: a test
+ * keeps the three in step.
+ */
 export const ANSWER_TEXT_MAX = 2000;

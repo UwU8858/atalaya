@@ -1,7 +1,7 @@
 // What each PermissionRequest is, in plain words. Never throws: what it does not know is a generic permission.
 // Every text that reaches the screen is sanitized (control characters, invisible characters and secrets
 // removed) and cut: none of it is stored.
-import { questionsOf, type PermissionInput } from '../../plugin/hooks/protocol.ts';
+import { NEEDS_INPUT_TOOLS, questionsOf, type PermissionInput } from '../../plugin/hooks/protocol.ts';
 import { sanitize, sanitizeChecked, type Sanitized } from '../util/sanitize.ts';
 import { OPTIONS_SHOWN, type WaitKind, type WaitQuestion } from '../shared/waits.ts';
 
@@ -73,6 +73,16 @@ function detailOf(main: string | null, entry: Record<string, unknown>, shownFiel
   return { text: shown.text, complete: approvable(shown) && lines <= MAX_LINES, masked: shown.altered && !shown.cut };
 }
 
+/**
+ * A request whose one main field (the command, the address, the search) is text. When it is not text it does not count as
+ * shown: it is listed with the other fields, and the request cannot be allowed from the page.
+ */
+function mainField(entry: Record<string, unknown>, key: string): { readonly shown: Detail; readonly whole: boolean } {
+  const main = text(entry[key]);
+  const shown = detailOf(main, entry, main === null ? [] : [key]);
+  return { shown, whole: main !== null && shown.text !== null && shown.complete };
+}
+
 function firstLine(planText: string): string {
   const found = planText
     .split('\n')
@@ -87,6 +97,7 @@ function sanitizedQuestions(raw: NonNullable<ReturnType<typeof questionsOf>>): W
     header: sanitize(q.header, LABEL_MAX, true),
     options: q.options.slice(0, OPTIONS_SHOWN).map((o) => ({ label: sanitize(o.label, LABEL_MAX, true) ?? '', description: sanitize(o.description, 400, true) })),
     multiSelect: q.multiSelect,
+    moreOptions: Math.max(0, q.options.length - OPTIONS_SHOWN),
   }));
 }
 
@@ -114,7 +125,9 @@ export function classifyRequest(input: PermissionInput): Classification {
         summary: line(`${questions[0]?.question ?? ''}${more}`),
         detail: null,
         questions,
-        complete: true,
+        // Claude Code takes the answers by the text of each question: two with the same text cannot be told apart, so
+        // they are answered in the terminal (the page says so from the start, not after the form was filled in).
+        complete: new Set(raw.map((q) => q.question)).size === raw.length,
         masked: false,
       };
     }
@@ -137,15 +150,20 @@ export function classifyRequest(input: PermissionInput): Classification {
   }
   switch (input.toolName) {
     case 'Bash': {
-      const shown = detailOf(text(entry.command), entry, ['command']);
-      return { kind: 'permission', tool, title: 'Wants to run a command', summary: line(entry.command), detail: shown.text, questions: null, complete: shown.text !== null && shown.complete, masked: shown.masked };
+      const { shown, whole } = mainField(entry, 'command');
+      return { kind: 'permission', tool, title: 'Wants to run a command', summary: line(entry.command), detail: shown.text, questions: null, complete: whole, masked: shown.masked };
     }
     case 'Edit':
     case 'Write':
     case 'NotebookEdit': {
-      const file = text(entry.file_path) ?? text(entry.notebook_path) ?? '';
-      const body = input.toolName === 'Write' ? text(entry.content) : (text(entry.new_string) ?? text(entry.new_source));
-      const shown = detailOf(`${file}${body === null ? '' : `\n\n${body}`}`, entry, ['file_path', 'notebook_path', 'content', 'new_string', 'new_source']);
+      // Only what is really drawn counts as shown. A request that carries both `file_path` and `notebook_path` (or both
+      // `new_string` and `new_source`) has the second one listed with the other fields, in sight: it may be the one the
+      // tool uses.
+      const fileKey = text(entry.file_path) === null ? 'notebook_path' : 'file_path';
+      const file = text(entry[fileKey]) ?? '';
+      const bodyKey = input.toolName === 'Write' ? 'content' : text(entry.new_string) === null ? 'new_source' : 'new_string';
+      const body = text(entry[bodyKey]);
+      const shown = detailOf(`${file}${body === null ? '' : `\n\n${body}`}`, entry, [...(file === '' ? [] : [fileKey]), ...(body === null ? [] : [bodyKey])]);
       return {
         kind: 'permission',
         tool,
@@ -176,12 +194,12 @@ export function classifyRequest(input: PermissionInput): Classification {
       };
     }
     case 'WebFetch': {
-      const shown = detailOf(text(entry.url), entry, ['url']);
-      return { kind: 'permission', tool, title: 'Wants to open a web page', summary: line(entry.url), detail: shown.text, questions: null, complete: shown.text !== null && shown.complete, masked: shown.masked };
+      const { shown, whole } = mainField(entry, 'url');
+      return { kind: 'permission', tool, title: 'Wants to open a web page', summary: line(entry.url), detail: shown.text, questions: null, complete: whole, masked: shown.masked };
     }
     case 'WebSearch': {
-      const shown = detailOf(text(entry.query), entry, ['query']);
-      return { kind: 'permission', tool, title: 'Wants to search the web', summary: line(entry.query), detail: shown.text, questions: null, complete: shown.text !== null && shown.complete, masked: shown.masked };
+      const { shown, whole } = mainField(entry, 'query');
+      return { kind: 'permission', tool, title: 'Wants to search the web', summary: line(entry.query), detail: shown.text, questions: null, complete: whole, masked: shown.masked };
     }
     default: {
       const connector = connectorParts(input.toolName);
@@ -192,7 +210,18 @@ export function classifyRequest(input: PermissionInput): Classification {
           : `Wants to use ${tool}`;
       const json = JSON.stringify(entry, null, 2);
       const shown = detailOf(json, {}, []);
-      return { kind: 'permission', tool, title, summary: line(json.replace(/\s+/g, ' ')), detail: shown.text, questions: null, complete: toolWhole && shown.text !== null && shown.complete, masked: shown.masked || !toolWhole };
+      return {
+        kind: 'permission',
+        tool,
+        title,
+        summary: line(json.replace(/\s+/g, ' ')),
+        detail: shown.text,
+        questions: null,
+        // A question or a plan that could not be read is not something to "allow": those two tools need an answer, and
+        // the hook would drop a bare allow. Only denying is offered, and the terminal has the rest.
+        complete: toolWhole && shown.text !== null && shown.complete && !NEEDS_INPUT_TOOLS.has(input.toolName),
+        masked: shown.masked || !toolWhole,
+      };
     }
   }
 }
@@ -202,5 +231,7 @@ function describeEdit(edit: unknown): string | null {
   if (typeof edit !== 'object' || edit === null) return null;
   const { old_string: before, new_string: after } = edit as { old_string?: unknown; new_string?: unknown };
   if (typeof before !== 'string' || typeof after !== 'string') return null;
-  return `replace:\n${before}\nwith:\n${after}`;
+  // Whatever else the change carries (replace_all, or a field nobody expected) is listed under it.
+  const extra = Array.isArray(edit) ? [] : extraFields(edit as Record<string, unknown>, ['old_string', 'new_string']);
+  return [`replace:\n${before}\nwith:\n${after}`, ...extra].join('\n');
 }

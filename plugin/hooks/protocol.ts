@@ -116,7 +116,14 @@ export function questionsOf(toolInput: Record<string, unknown>): Question[] | nu
 
 /** Separator of the options chosen in a multi-select question. */
 export const MULTISELECT_SEPARATOR = ', ';
-export const ANSWER_MAX_CHARS = 2000;
+/**
+ * The longest reason for a denial, or request for changes to a plan, that goes back to Claude. ONE number for the three
+ * places that touch that text: the field of the page, the server's check and this hook. (They used to differ: the page
+ * took 2,000 characters and the hook passed on 500, so a long reason reached Claude cut in the middle of a sentence.)
+ */
+export const MESSAGE_MAX_CHARS = 2000;
+/** The longest free-text answer to one question: the same number. */
+export const ANSWER_MAX_CHARS = MESSAGE_MAX_CHARS;
 
 /** Checks `answers` against the questions: one text answer per question, no more, no less. null when fine. */
 export function problemWithAnswers(questions: readonly { readonly question: string }[], answers: unknown): string | null {
@@ -147,7 +154,6 @@ export type Envelope =
 
 export const DENIED_WITHOUT_REASON = 'The user did not allow this from Atalaya.';
 export const PLAN_CHANGES_PREFIX = 'The user asks for changes to the plan: ';
-export const MESSAGE_MAX_CHARS = 500;
 
 /**
  * Characters nobody can see, as the inside of a character class (for a RegExp with the `u` flag): every "format" character
@@ -209,7 +215,8 @@ export function buildOutput(input: PermissionInput, envelopeText: string): Built
       return { ok: true, result: 'approve_plan', output: output({ behavior: 'allow', updatedInput: input.toolInput }) };
     case 'change_plan': {
       if (input.toolName !== 'ExitPlanMode') return { ok: false, reason: 'change-without-plan' };
-      const wanted = cleanMessage(message, MESSAGE_MAX_CHARS - PLAN_CHANGES_PREFIX.length);
+      // The whole request, whatever the length of the sentence in front of it.
+      const wanted = cleanMessage(message, MESSAGE_MAX_CHARS);
       if (wanted === '') return { ok: false, reason: 'change-plan-empty' };
       return { ok: true, result: 'change_plan', output: output({ behavior: 'deny', message: PLAN_CHANGES_PREFIX + wanted, interrupt: false }) };
     }

@@ -13,6 +13,7 @@
 import { randomBytes } from 'node:crypto';
 import type { IncomingHttpHeaders, ServerResponse } from 'node:http';
 import {
+  ANSWER_MAX_CHARS,
   cleanMessage,
   filterHeader,
   MULTISELECT_SEPARATOR,
@@ -79,8 +80,10 @@ export function answersFromPicks(questions: NonNullable<ReturnType<typeof questi
     if (typeof pick !== 'object' || pick === null || Array.isArray(pick)) return 'an answer is not an object';
     const { text, options } = pick as { text?: unknown; options?: unknown };
     if (text !== undefined && typeof text !== 'string') return 'an answer is not text';
-    if (typeof text === 'string' && text.trim() !== '') {
-      answers[question.question] = text.trim();
+    // What was typed goes to Claude without characters nobody can see (pasted text often brings them), like a reason does.
+    const typed = typeof text === 'string' ? cleanMessage(text, ANSWER_MAX_CHARS) : '';
+    if (typed !== '') {
+      answers[question.question] = typed;
       continue;
     }
     const chosen: unknown[] = Array.isArray(options) ? (options as unknown[]) : [];
